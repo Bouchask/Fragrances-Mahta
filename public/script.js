@@ -320,6 +320,7 @@ function buyNow(productId, name, price, image, color = null) {
     const qtyInput = document.getElementById('qty-input');
     const checkoutProd = document.getElementById('checkout-product-id');
     const checkoutQty = document.getElementById('checkout-quantity');
+    const checkoutColor = document.getElementById('checkout-color');
     const checkoutCartData = document.getElementById('checkout-cart-data');
 
     const qty = parseInt(qtyInput ? qtyInput.value : 1) || 1;
@@ -330,6 +331,9 @@ function buyNow(productId, name, price, image, color = null) {
     }
     if (checkoutQty) {
         checkoutQty.value = qty;
+    }
+    if (checkoutColor) {
+        checkoutColor.value = color || '';
     }
 
     // Attempt DOM fallback if arguments omitted
@@ -356,10 +360,12 @@ function checkout() {
     }
     const checkoutProd = document.getElementById('checkout-product-id');
     const checkoutQty = document.getElementById('checkout-quantity');
+    const checkoutColor = document.getElementById('checkout-color');
     const checkoutCartData = document.getElementById('checkout-cart-data');
 
     if (checkoutProd) checkoutProd.value = '';
     if (checkoutQty) checkoutQty.value = '';
+    if (checkoutColor) checkoutColor.value = '';
     if (checkoutCartData) checkoutCartData.value = JSON.stringify(cartItems);
 
     updateCheckoutUI(cartItems);

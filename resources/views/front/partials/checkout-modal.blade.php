@@ -17,6 +17,7 @@
                 @csrf
                 <input type="hidden" name="product_id" id="checkout-product-id" value="{{ isset($product) ? $product->id : '' }}">
                 <input type="hidden" name="quantity" id="checkout-quantity" value="1">
+                <input type="hidden" name="color" id="checkout-color" value="">
                 <input type="hidden" name="cart_data" id="checkout-cart-data" value="">
                 
                 <!-- Mode de livraison (Selected Radio) -->

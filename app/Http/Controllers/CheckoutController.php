@@ -17,6 +17,7 @@ class CheckoutController extends Controller
             'city' => 'required|string|max:500',
             'product_id' => 'nullable|exists:products,id',
             'quantity' => 'nullable|integer|min:1',
+            'color' => 'nullable|string',
             'cart_data' => 'nullable|string'
         ]);
 
@@ -50,7 +51,8 @@ class CheckoutController extends Controller
             $itemsToOrder[] = [
                 'product' => $p,
                 'quantity' => $qty,
-                'price' => $p->price
+                'price' => $p->price,
+                'color' => $request->color
             ];
             $totalPrice += ($p->price * $qty);
         }

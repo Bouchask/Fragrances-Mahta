@@ -75,7 +75,11 @@
             <div class="hero-carousel-container" id="heroCarousel">
                 @foreach($banners as $index => $banner)
                     <div class="hero-carousel-slide {{ $index === 0 ? 'active' : '' }}">
-                        <img src="{{ $banner->image_data }}" alt="{{ $banner->title ?? 'Fragrances Mahta' }}" class="hero-banner__image">
+                        @if(str_starts_with($banner->image_data, 'data:video'))
+                            <video src="{{ $banner->image_data }}" class="hero-banner__image" autoplay loop muted playsinline style="object-fit: cover;"></video>
+                        @else
+                            <img src="{{ $banner->image_data }}" alt="{{ $banner->title ?? 'Fragrances Mahta' }}" class="hero-banner__image">
+                        @endif
                     </div>
                 @endforeach
 
@@ -134,7 +138,11 @@
             </script>
         @elseif(isset($banners) && $banners->count() == 1)
             <section class="hero-banner">
-                <img src="{{ $banners->first()->image_data }}" alt="{{ $banners->first()->title ?? 'Fragrances Mahta' }}" class="hero-banner__image">
+                @if(str_starts_with($banners->first()->image_data, 'data:video'))
+                    <video src="{{ $banners->first()->image_data }}" class="hero-banner__image" autoplay loop muted playsinline style="object-fit: cover;"></video>
+                @else
+                    <img src="{{ $banners->first()->image_data }}" alt="{{ $banners->first()->title ?? 'Fragrances Mahta' }}" class="hero-banner__image">
+                @endif
             </section>
         @else
             <section class="hero-banner">

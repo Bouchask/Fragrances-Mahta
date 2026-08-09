@@ -44,17 +44,17 @@
                 </div>
                 
                 <p class="text-sm text-muted-foreground mb-8 max-w-3xl leading-relaxed">
-                    Vous pouvez sélectionner et importer <strong>une ou plusieurs images simultanément</strong>. Si votre carrousel contient 2 photos ou plus, les flèches de navigation et le défilement automatique s'activeront sur la page d'accueil.
+                    Vous pouvez sélectionner et importer <strong>une ou plusieurs images/vidéos simultanément</strong>. Si votre carrousel contient 2 fichiers ou plus, les flèches de navigation et le défilement automatique s'activeront sur la page d'accueil. (Note: Limite de 4 Mo par fichier pour les vidéos)
                 </p>
 
                 <form action="{{ route('admin.banners.store') }}" method="POST" enctype="multipart/form-data" class="space-y-6 relative z-10">
                     @csrf
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div class="space-y-2">
-                            <label class="block text-[11px] font-mono font-bold uppercase tracking-wider text-muted-foreground">Sélectionner les photos (Multiselect autorisé)</label>
-                            <input type="file" name="images[]" accept="image/*" multiple required
+                            <label class="block text-[11px] font-mono font-bold uppercase tracking-wider text-muted-foreground">Sélectionner les fichiers (Photos/Vidéos autorisées)</label>
+                            <input type="file" name="images[]" accept="image/*,video/mp4,video/webm,video/quicktime" multiple required
                                    class="w-full file:mr-4 file:py-3 file:px-6 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-accent/10 file:text-accent hover:file:bg-accent/20 border border-border rounded-xl bg-background text-sm text-muted-foreground cursor-pointer transition-smooth shadow-sm">
-                            <p class="text-[10px] text-muted-foreground mt-1.5">Maintenez `Ctrl` (ou `Cmd`) lors du clic pour choisir plusieurs photos.</p>
+                            <p class="text-[10px] text-muted-foreground mt-1.5">Maintenez `Ctrl` (ou `Cmd`) lors du clic pour choisir plusieurs fichiers.</p>
                         </div>
                         <div class="space-y-2">
                             <label class="block text-[11px] font-mono font-bold uppercase tracking-wider text-muted-foreground">Titre ou badge (Optionnel)</label>
@@ -111,7 +111,11 @@
                         @foreach($banners as $banner)
                             <div class="group border border-border/60 rounded-xl overflow-hidden shadow-sm hover:shadow-md transition-smooth bg-background flex flex-col">
                                 <div class="relative h-48 w-full bg-muted overflow-hidden">
-                                    <img src="{{ $banner->image_data }}" alt="{{ $banner->title ?? 'Bannière' }}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-out">
+                                    @if(str_starts_with($banner->image_data, 'data:video'))
+                                        <video src="{{ $banner->image_data }}" class="w-full h-full object-cover" autoplay loop muted playsinline></video>
+                                    @else
+                                        <img src="{{ $banner->image_data }}" alt="{{ $banner->title ?? 'Bannière' }}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-out">
+                                    @endif
                                     <div class="absolute top-3 right-3 bg-background/90 backdrop-blur-md border border-border/50 text-foreground font-mono text-[10px] uppercase font-bold tracking-wider px-3 py-1.5 rounded-full shadow-sm">
                                         Ordre: #{{ $banner->sort_order }}
                                     </div>
@@ -151,7 +155,7 @@
                                         </button>
                                     </form>
 
-                                    <form action="{{ route('admin.banners.destroy', $banner) }}" method="POST" onsubmit="return confirm('Voulez-vous vraiment supprimer cette photo du carrousel ?');">
+                                    <form action="{{ route('admin.banners.destroy', $banner) }}" method="POST" onsubmit="return confirm('Voulez-vous vraiment supprimer cet élément du carrousel ?');">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="w-full inline-flex items-center justify-center gap-2 text-red-600 bg-red-50 hover:bg-red-100 border border-red-200 text-xs py-2 rounded-lg font-semibold transition-smooth shadow-sm">

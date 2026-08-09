@@ -17,8 +17,8 @@ class BannerController extends Controller
     public function store(Request $request)
     {
         $request->validate([
-            'images.*' => 'required|image|max:5120', // allow up to 5MB images
-            'image'    => 'nullable|image|max:5120',
+            'images.*' => 'required|mimes:jpeg,png,jpg,gif,mp4,webm,mov|max:4096', // allow up to 4MB (Vercel payload limit)
+            'image'    => 'nullable|mimes:jpeg,png,jpg,gif,mp4,webm,mov|max:4096',
             'title'    => 'nullable|string|max:255',
         ]);
 
@@ -37,8 +37,11 @@ class BannerController extends Controller
 
         foreach ($files as $file) {
             $extension = $file->extension();
+            $mimeType = $file->getMimeType();
             $base64 = base64_encode(file_get_contents($file));
-            $imageData = 'data:image/' . $extension . ';base64,' . $base64;
+            
+            $prefix = str_starts_with($mimeType, 'video/') ? 'video' : 'image';
+            $imageData = 'data:' . $prefix . '/' . $extension . ';base64,' . $base64;
 
             $maxOrder++;
             Banner::create([

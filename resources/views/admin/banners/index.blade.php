@@ -112,9 +112,9 @@
                             <div class="group border border-border/60 rounded-xl overflow-hidden shadow-sm hover:shadow-md transition-smooth bg-background flex flex-col">
                                 <div class="relative h-48 w-full bg-muted overflow-hidden">
                                     @if(str_starts_with($banner->image_data, 'data:video'))
-                                        <video src="{{ $banner->image_data }}" class="w-full h-full object-cover" autoplay loop muted playsinline></video>
+                                        <video src="{{ route('banner.media', $banner->id) }}" class="w-full h-full object-cover" autoplay loop muted playsinline></video>
                                     @else
-                                        <img src="{{ $banner->image_data }}" alt="{{ $banner->title ?? 'Bannière' }}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-out">
+                                        <img src="{{ route('banner.media', $banner->id) }}" alt="{{ $banner->title ?? 'Bannière' }}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-out">
                                     @endif
                                     <div class="absolute top-3 right-3 bg-background/90 backdrop-blur-md border border-border/50 text-foreground font-mono text-[10px] uppercase font-bold tracking-wider px-3 py-1.5 rounded-full shadow-sm">
                                         Ordre: #{{ $banner->sort_order }}

@@ -99,4 +99,25 @@ class FrontendController extends Controller
     {
         return view('front.contact');
     }
+
+    public function bannerMedia($id)
+    {
+        $banner = Banner::findOrFail($id);
+        $data = $banner->image_data;
+        
+        if (str_starts_with($data, 'data:')) {
+            $parts = explode(',', $data);
+            if (count($parts) == 2) {
+                $meta = explode(';', $parts[0])[0];
+                $mime = str_replace('data:', '', $meta);
+                $fileData = base64_decode($parts[1]);
+                
+                return response($fileData, 200)
+                    ->header('Content-Type', $mime)
+                    ->header('Cache-Control', 'public, max-age=31536000, immutable');
+            }
+        }
+        
+        abort(404);
+    }
 }

@@ -76,9 +76,9 @@
                 @foreach($banners as $index => $banner)
                     <div class="hero-carousel-slide {{ $index === 0 ? 'active' : '' }}">
                         @if(str_starts_with($banner->image_data, 'data:video'))
-                            <video src="{{ $banner->image_data }}" class="hero-banner__image" autoplay loop muted playsinline style="object-fit: cover;"></video>
+                            <video src="{{ route('banner.media', $banner->id) }}" class="hero-banner__image" autoplay loop muted playsinline style="object-fit: cover;"></video>
                         @else
-                            <img src="{{ $banner->image_data }}" alt="{{ $banner->title ?? 'Fragrances Mahta' }}" class="hero-banner__image">
+                            <img src="{{ route('banner.media', $banner->id) }}" alt="{{ $banner->title ?? 'Fragrances Mahta' }}" class="hero-banner__image">
                         @endif
                     </div>
                 @endforeach
@@ -139,9 +139,9 @@
         @elseif(isset($banners) && $banners->count() == 1)
             <section class="hero-banner">
                 @if(str_starts_with($banners->first()->image_data, 'data:video'))
-                    <video src="{{ $banners->first()->image_data }}" class="hero-banner__image" autoplay loop muted playsinline style="object-fit: cover;"></video>
+                    <video src="{{ route('banner.media', $banners->first()->id) }}" class="hero-banner__image" autoplay loop muted playsinline style="object-fit: cover;"></video>
                 @else
-                    <img src="{{ $banners->first()->image_data }}" alt="{{ $banners->first()->title ?? 'Fragrances Mahta' }}" class="hero-banner__image">
+                    <img src="{{ route('banner.media', $banners->first()->id) }}" alt="{{ $banners->first()->title ?? 'Fragrances Mahta' }}" class="hero-banner__image">
                 @endif
             </section>
         @else

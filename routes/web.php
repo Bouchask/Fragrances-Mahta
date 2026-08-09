@@ -11,6 +11,7 @@ Route::get('/', [FrontendController::class, 'index'])->name('home');
 Route::get('/catalogue', [FrontendController::class, 'catalogue'])->name('catalogue');
 Route::get('/product/{slug}', [FrontendController::class, 'product'])->name('product');
 Route::get('/contact', [FrontendController::class, 'contact'])->name('contact');
+Route::get('/banner/media/{id}', [FrontendController::class, 'bannerMedia'])->name('banner.media');
 Route::post('/checkout', [\App\Http\Controllers\CheckoutController::class, 'store'])->name('checkout');
 Route::get('/googlefe4cf07cb99ee2c2.html', function () {
     return response('google-site-verification: googlefe4cf07cb99ee2c2.html', 200)

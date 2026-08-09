@@ -1,20 +1,17 @@
 <x-app-layout>
     <x-slot name="header">
         <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-            <h2 class="font-serif text-4xl md:text-[5.25rem] tracking-tight text-foreground leading-[1.05]">
+            <h2 class="font-serif text-4xl md:text-5xl tracking-tight text-foreground leading-tight">
                 Tableau de <span class="gradient-text">Bord</span>
             </h2>
-            <div class="inline-flex items-center gap-3 rounded-full border border-accent/30 bg-accent/5 px-5 py-2 mb-2 shadow-sm">
-                <span class="h-2 w-2 rounded-full bg-accent animate-pulse-ring"></span>
-                <span class="font-mono text-xs uppercase tracking-[0.15em] text-accent font-semibold">
-                    En Ligne
-                </span>
-            </div>
+            <span class="text-xs font-mono font-semibold text-muted-foreground uppercase tracking-widest bg-muted/50 px-3 py-1.5 rounded-full border border-border/50">
+                Administration
+            </span>
         </div>
     </x-slot>
 
-    <div class="py-16 bg-transparent min-h-[calc(100vh-140px)]">
-        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-16">
+    <div class="py-10 bg-transparent min-h-[calc(100vh-140px)]">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
             
             <!-- Clean Welcome Banner (Minimalist Modern) -->
             <div class="bg-card rounded-2xl p-8 md:p-12 shadow-lg border border-border/50 relative overflow-hidden">

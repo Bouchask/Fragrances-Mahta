@@ -89,7 +89,7 @@
             </div>
 
             @if(session('success'))
-                <div class="p-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-600 font-medium text-sm flex items-center gap-2 shadow-sm">
+                <div x-data="{ show: true }" x-show="show" x-init="setTimeout(() => show = false, 5000)" x-transition:leave="transition ease-in duration-300" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0" class="p-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-600 font-medium text-sm flex items-center gap-2 shadow-sm">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
                     {{ session('success') }}
                 </div>

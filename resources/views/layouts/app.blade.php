@@ -134,7 +134,7 @@
 
             <!-- Page Heading -->
             @isset($header)
-                <header class="bg-card shadow-sm relative-z">
+                <header class="bg-card shadow-sm border-b border-border/60 relative-z">
                     <div class="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
                         {{ $header }}
                     </div>

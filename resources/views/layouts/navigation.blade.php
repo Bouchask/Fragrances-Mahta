@@ -82,6 +82,18 @@
             <x-responsive-nav-link :href="route('admin.dashboard')" :active="request()->routeIs('admin.dashboard')">
                 {{ __('Dashboard') }}
             </x-responsive-nav-link>
+            <x-responsive-nav-link :href="route('admin.collections.index')" :active="request()->routeIs('admin.collections.*')">
+                {{ __('Collections') }}
+            </x-responsive-nav-link>
+            <x-responsive-nav-link :href="route('admin.products.index')" :active="request()->routeIs('admin.products.*')">
+                {{ __('Products') }}
+            </x-responsive-nav-link>
+            <x-responsive-nav-link :href="route('admin.orders.index')" :active="request()->routeIs('admin.orders.*')">
+                {{ __('Commandes') }}
+            </x-responsive-nav-link>
+            <x-responsive-nav-link :href="route('admin.banners.index')" :active="request()->routeIs('admin.banners.*')">
+                {{ __('Bannières (Accueil)') }}
+            </x-responsive-nav-link>
         </div>
 
         <!-- Responsive Settings Options -->

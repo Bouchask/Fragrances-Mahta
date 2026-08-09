@@ -34,6 +34,18 @@ class FrontendController extends Controller
             }
         }
 
+        if ($request->filled('q')) {
+            $searchTerm = trim($request->q);
+            $query->where(function($q) use ($searchTerm) {
+                $q->where('name', 'like', '%' . $searchTerm . '%')
+                  ->orWhere('description', 'like', '%' . $searchTerm . '%')
+                  ->orWhereHas('collection', function($cQuery) use ($searchTerm) {
+                      $cQuery->where('name', 'like', '%' . $searchTerm . '%')
+                             ->orWhere('description', 'like', '%' . $searchTerm . '%');
+                  });
+            });
+        }
+
         if ($request->filled('sort')) {
             switch ($request->sort) {
                 case 'asc':
@@ -52,8 +64,12 @@ class FrontendController extends Controller
         }
 
         $products = $query->get();
+        $collections = Collection::withCount(['products' => function ($q) {
+            $q->where('is_active', true);
+        }])->get();
+        $allProductsCount = Product::where('is_active', true)->count();
 
-        return response()->view('front.catalogue', compact('products', 'currentCollection'))
+        return response()->view('front.catalogue', compact('products', 'currentCollection', 'collections', 'allProductsCount'))
             ->header('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=600');
     }
 

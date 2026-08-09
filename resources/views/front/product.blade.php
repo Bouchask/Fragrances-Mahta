@@ -51,7 +51,7 @@
         <div class="header__container">
             <div class="header__icon-left">
                 <svg viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="2" fill="none" class="hamburger-icon" onclick="openMobileNav()"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
-                <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none" onclick="openSearchModal()" style="cursor: pointer;" title="Rechercher"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
             </div>
             
             <div class="header__logo">
@@ -110,6 +110,49 @@
                     @endif
                 </div>
 
+                @if($product->colors && count($product->colors) > 0)
+                <div class="product-detail__color" style="margin-bottom: 20px;">
+                    <label style="display: block; font-size: 13px; color: #64748b; font-weight: 500; margin-bottom: 12px; text-transform: uppercase; letter-spacing: 0.05em;">Couleur</label>
+                    <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                        @php
+                            $presetColors = [
+                                'Noir' => '#000000', 'Blanc' => '#FFFFFF', 'Rouge' => '#EF4444', 
+                                'Bleu' => '#3B82F6', 'Rose' => '#EC4899', 'Gris' => '#6B7280', 
+                                'Or' => '#EAB308', 'Argent' => '#94A3B8'
+                            ];
+                        @endphp
+                        @foreach($product->colors as $index => $color)
+                            @php
+                                $parts = explode('|', $color);
+                                $name = $parts[0];
+                                $hex = $parts[1] ?? ($presetColors[$name] ?? '#e2e8f0');
+                            @endphp
+                            <label style="cursor: pointer; display: flex; flex-direction: column; items-center; gap: 4px; position: relative;" title="{{ $name }}">
+                                <input type="radio" name="color" value="{{ $name }}" style="position: absolute; opacity: 0; pointer-events: none;" {{ $index === 0 ? 'checked' : '' }} onchange="updateColorSelection(this)">
+                                <span class="color-swatch" style="display: inline-block; width: 32px; height: 32px; border-radius: 50%; background-color: {{ $hex }}; border: 1px solid #cbd5e1; box-shadow: inset 0 2px 4px rgba(0,0,0,0.06); transition: all 0.2s ease; outline: 2px solid transparent; outline-offset: 2px;" data-hex="{{ $hex }}"></span>
+                            </label>
+                        @endforeach
+                    </div>
+                    @php
+                        $firstParts = explode('|', $product->colors[0] ?? '');
+                        $firstName = $firstParts[0] ?? '';
+                    @endphp
+                    <div id="selected-color-name" style="margin-top: 8px; font-size: 14px; font-weight: 600; color: #1e293b;">{{ $firstName }}</div>
+                </div>
+                
+                <style>
+                    input[name="color"]:checked + .color-swatch {
+                        outline-color: #0f172a !important;
+                        transform: scale(1.1);
+                    }
+                </style>
+                <script>
+                    function updateColorSelection(radio) {
+                        document.getElementById('selected-color-name').textContent = radio.value;
+                    }
+                </script>
+                @endif
+
                 <div class="product-detail__quantity">
                     <label>Quantité</label>
                     <div class="quantity-selector">
@@ -120,8 +163,8 @@
                 </div>
 
                 <div class="product-detail__actions">
-                    <button type="button" class="btn btn--outline btn--full" onclick="addToCart({{ $product->id }}, '{{ addslashes($product->name) }}', {{ $product->price }}, {{ $product->original_price ?: 'null' }}, document.querySelector('.product-detail__media img') ? document.querySelector('.product-detail__media img').src : '', parseInt(document.getElementById('qty-input').value) || 1)">Ajouter au panier</button>
-                    <button type="button" class="btn btn--solid btn--full" onclick="buyNow({{ $product->id }}, '{{ addslashes($product->name) }}', {{ $product->price }}, document.querySelector('.product-detail__media img') ? document.querySelector('.product-detail__media img').src : '')">Acheter maintenant</button>
+                    <button type="button" class="btn btn--outline btn--full" onclick="addToCart({{ $product->id }}, '{{ addslashes($product->name) }}', {{ $product->price }}, {{ $product->original_price ?: 'null' }}, document.querySelector('.product-detail__media img') ? document.querySelector('.product-detail__media img').src : '', parseInt(document.getElementById('qty-input').value) || 1, document.querySelector('input[name=\'color\']:checked') ? document.querySelector('input[name=\'color\']:checked').value : null)">Ajouter au panier</button>
+                    <button type="button" class="btn btn--solid btn--full" onclick="buyNow({{ $product->id }}, '{{ addslashes($product->name) }}', {{ $product->price }}, document.querySelector('.product-detail__media img') ? document.querySelector('.product-detail__media img').src : '', document.querySelector('input[name=\'color\']:checked') ? document.querySelector('input[name=\'color\']:checked').value : null)">Acheter maintenant</button>
                 </div>
 
                 <div class="product-detail__share">
@@ -206,6 +249,7 @@
     </aside>
 
     @include('front.partials.checkout-modal')
+    @include('front.partials.search-modal')
     <script src="{{ asset('script.js') }}"></script>
 </body>
 </html>

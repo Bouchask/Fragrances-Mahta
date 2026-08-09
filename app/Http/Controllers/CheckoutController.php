@@ -34,7 +34,8 @@ class CheckoutController extends Controller
                             $itemsToOrder[] = [
                                 'product' => $p,
                                 'quantity' => $qty,
-                                'price' => $p->price
+                                'price' => $p->price,
+                                'color' => isset($item['color']) ? $item['color'] : null
                             ];
                             $totalPrice += ($p->price * $qty);
                         }
@@ -73,7 +74,8 @@ class CheckoutController extends Controller
                 'order_id' => $order->id,
                 'product_id' => $item['product']->id,
                 'quantity' => $item['quantity'],
-                'price' => $item['price']
+                'price' => $item['price'],
+                'color' => $item['color'] ?? null
             ]);
         }
 
@@ -84,7 +86,8 @@ class CheckoutController extends Controller
         $whatsappMsg .= "📍 *العنوان:* " . $request->city . "\n\n";
         $whatsappMsg .= "🛍️ *الطلب:* \n";
         foreach ($itemsToOrder as $item) {
-            $whatsappMsg .= "▪️ " . $item['product']->name . " *(x" . $item['quantity'] . ")*\n";
+            $colorText = isset($item['color']) && $item['color'] ? " (اللون: " . $item['color'] . ")" : "";
+            $whatsappMsg .= "▪️ " . $item['product']->name . $colorText . " *(x" . $item['quantity'] . ")*\n";
         }
         $whatsappMsg .= "\n💰 *المجموع:* *" . $totalPrice . " درهم* *(التوصيل مجاني)*\n\n";
         $whatsappMsg .= "المرجو تأكيد الطلبية باش ترسلوا ليا الأمانة. شكراً 🙏";

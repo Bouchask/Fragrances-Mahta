@@ -32,8 +32,19 @@ class ProductController extends Controller
             'quantity' => 'required|integer|min:0',
             'image' => 'nullable|image|max:2048',
             'description' => 'nullable|string',
+            'colors' => 'nullable', // accept array or string
             'is_active' => 'boolean',
         ]);
+
+        $colorsArray = [];
+        if ($request->filled('colors')) {
+            if (is_array($request->colors)) {
+                $colorsArray = $request->colors;
+            } else {
+                $colorsArray = array_map('trim', explode(',', $request->colors));
+            }
+            $colorsArray = array_filter($colorsArray); // Remove empty values
+        }
 
         $data = [
             'collection_id' => $request->collection_id,
@@ -43,6 +54,7 @@ class ProductController extends Controller
             'original_price' => $request->original_price,
             'quantity' => $request->quantity,
             'description' => $request->description,
+            'colors' => $colorsArray,
             'is_active' => $request->has('is_active'),
         ];
 
@@ -74,8 +86,19 @@ class ProductController extends Controller
             'quantity' => 'required|integer|min:0',
             'image' => 'nullable|image|max:2048',
             'description' => 'nullable|string',
+            'colors' => 'nullable', // array or string
             'is_active' => 'boolean',
         ]);
+
+        $colorsArray = [];
+        if ($request->filled('colors')) {
+            if (is_array($request->colors)) {
+                $colorsArray = $request->colors;
+            } else {
+                $colorsArray = array_map('trim', explode(',', $request->colors));
+            }
+            $colorsArray = array_filter($colorsArray);
+        }
 
         $data = [
             'collection_id' => $request->collection_id,
@@ -85,6 +108,7 @@ class ProductController extends Controller
             'original_price' => $request->original_price,
             'quantity' => $request->quantity,
             'description' => $request->description,
+            'colors' => $colorsArray,
             'is_active' => $request->has('is_active'),
         ];
 

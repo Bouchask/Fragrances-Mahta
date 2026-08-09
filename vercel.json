@@ -31,8 +31,8 @@
   "env": {
     "APP_ENV": "production",
     "APP_DEBUG": "false",
-    "APP_URL": "https://fragrances-mahta.vercel.app",
-    "ASSET_URL": "https://fragrances-mahta.vercel.app",
+    "APP_URL": "https://www.mahtafragrances.com",
+    "ASSET_URL": "https://www.mahtafragrances.com",
     "LOG_CHANNEL": "stderr",
     "VIEW_COMPILED_PATH": "/tmp",
     "SESSION_DRIVER": "cookie",

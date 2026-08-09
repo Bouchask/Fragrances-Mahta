@@ -4,4 +4,4 @@ Disallow: /login
 Disallow: /logout
 Allow: /
 
-Sitemap: https://fragrances-mahta.vercel.app/sitemap.xml
+Sitemap: https://www.mahtafragrances.com/sitemap.xml

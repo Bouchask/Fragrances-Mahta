@@ -129,15 +129,49 @@ a {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 40px;
+    margin-bottom: 35px;
     font-size: 14px;
     color: var(--color-text-light);
+    flex-wrap: wrap;
+    gap: 15px;
 }
 
 .filters-left, .filters-right {
     display: flex;
     align-items: center;
-    gap: 15px;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.filter-label {
+    white-space: nowrap;
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.btn-reset-filter {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 14px;
+    border: 1px solid #e2e8f0;
+    background: #f8fafc;
+    color: #475569;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 500;
+    text-decoration: none;
+    white-space: nowrap;
+    flex-shrink: 0;
+    transition: all 0.2s ease;
+    height: 34px;
+    box-sizing: border-box;
+}
+
+.btn-reset-filter:hover {
+    background: #0f172a;
+    color: #ffffff;
+    border-color: #0f172a;
 }
 
 .filter-dropdown {
@@ -163,12 +197,22 @@ a {
 }
 
 .sort-select {
-    border: none;
-    background: transparent;
+    border: 1px solid var(--color-border, #e2e8f0);
+    background: #ffffff;
+    padding: 7px 14px;
+    border-radius: 6px;
     font-family: inherit;
-    color: var(--color-text-main);
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--color-text-main, #000);
     cursor: pointer;
     outline: none;
+    transition: all 0.2s ease;
+}
+
+.sort-select:hover, .sort-select:focus {
+    border-color: #000000;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.06);
 }
 
 /* ============================================================
@@ -840,8 +884,40 @@ a {
     
     .collection-filters {
         flex-direction: column;
-        align-items: flex-start;
-        gap: 15px;
+        align-items: stretch;
+        gap: 12px;
+        width: 100%;
+        margin-bottom: 25px;
+    }
+
+    .filters-left, .filters-right {
+        width: 100%;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: nowrap;
+    }
+
+    .sort-container {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex: 1;
+        min-width: 0;
+    }
+
+    .sort-select {
+        flex: 1;
+        min-width: 0;
+        max-width: 100%;
+        text-overflow: ellipsis;
+        padding: 6px 10px;
+        font-size: 13px;
+    }
+
+    .btn-reset-filter {
+        padding: 6px 10px;
+        font-size: 12px;
     }
 }
 
@@ -1077,4 +1153,92 @@ a {
     color: var(--color-text-light);
     margin-bottom: 20px;
     line-height: 1.4;
+}
+
+/* ============================================================
+   COLLECTION FILTER PILLS (LUXURY MINIMALIST THEME)
+   ============================================================ */
+.collection-pills-container {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 25px;
+    margin-bottom: 35px;
+    padding: 0 10px;
+}
+
+.collection-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 18px;
+    border-radius: 9999px;
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0.01em;
+    text-decoration: none;
+    transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    border: 1px solid #e2e8f0;
+    background: #ffffff;
+    color: #475569;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.02);
+}
+
+.collection-pill:hover {
+    border-color: #000000;
+    color: #000000;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+}
+
+.collection-pill.active {
+    background: #000000;
+    color: #ffffff;
+    border-color: #000000;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.15);
+}
+
+.collection-pill.active:hover {
+    background: #1f2937;
+    color: #ffffff;
+}
+
+.collection-pill__count {
+    font-size: 11px;
+    padding: 2px 7px;
+    border-radius: 9999px;
+    background: #f1f5f9;
+    color: #64748b;
+    font-weight: 600;
+    transition: all 0.25s ease;
+}
+
+.collection-pill.active .collection-pill__count {
+    background: rgba(255, 255, 255, 0.2);
+    color: #ffffff;
+}
+
+@media (max-width: 768px) {
+    .collection-pills-container {
+        justify-content: flex-start;
+        overflow-x: auto;
+        flex-wrap: nowrap;
+        padding-left: 15px;
+        padding-right: 15px;
+        padding-bottom: 8px;
+        margin-top: 15px;
+        margin-bottom: 25px;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+    }
+    .collection-pills-container::-webkit-scrollbar {
+        display: none;
+    }
+    .collection-pill {
+        white-space: nowrap;
+        flex-shrink: 0;
+        padding: 7px 15px;
+    }
 }

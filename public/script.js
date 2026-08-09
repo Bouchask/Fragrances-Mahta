@@ -127,6 +127,9 @@ function renderCart() {
             const itemPrice = parseFloat(item.price) || 0;
             const itemQty = parseInt(item.quantity) || 1;
             const itemTotal = itemPrice * itemQty;
+            const itemColor = item.color ? `<p style="font-size: 12px; color: #64748b; margin: 0 0 4px 0;">Couleur: <strong>${item.color}</strong></p>` : '';
+            const uniqueDomId = item.unique_id || item.id;
+            
             total += itemTotal;
 
             html += `
@@ -136,14 +139,15 @@ function renderCart() {
                 </div>
                 <div class="cart-item__details" style="flex-grow: 1; padding-left: 12px;">
                     <h4 style="font-size: 14px; font-weight: 600; margin: 0 0 4px 0; color: #1e293b;">${item.name || 'Produit'}</h4>
+                    ${itemColor}
                     <p class="cart-item__price" style="font-size: 13px; color: #10b981; font-weight: 700; margin: 0 0 8px 0;">${itemPrice.toFixed(2)} dh</p>
                     <div class="cart-item__actions" style="display: flex; align-items: center; justify-content: space-between;">
                         <div class="quantity-selector quantity-selector--small" style="border: 1px solid #cbd5e1; border-radius: 6px; display: flex; align-items: center; background: #fff;">
-                            <button type="button" class="qty-btn" style="padding: 2px 8px; border: none; background: #f8fafc; cursor: pointer; color: #334155; font-weight: bold;" onclick="updateCartItemQty(${item.id}, -1)">-</button>
+                            <button type="button" class="qty-btn" style="padding: 2px 8px; border: none; background: #f8fafc; cursor: pointer; color: #334155; font-weight: bold;" onclick="updateCartItemQty('${uniqueDomId}', -1)">-</button>
                             <span style="padding: 2px 12px; font-size: 13px; font-weight: 600; color: #0f172a;">${itemQty}</span>
-                            <button type="button" class="qty-btn" style="padding: 2px 8px; border: none; background: #f8fafc; cursor: pointer; color: #334155; font-weight: bold;" onclick="updateCartItemQty(${item.id}, 1)">+</button>
+                            <button type="button" class="qty-btn" style="padding: 2px 8px; border: none; background: #f8fafc; cursor: pointer; color: #334155; font-weight: bold;" onclick="updateCartItemQty('${uniqueDomId}', 1)">+</button>
                         </div>
-                        <button type="button" class="cart-item__remove" style="background: none; border: none; color: #ef4444; cursor: pointer; padding: 6px;" title="Supprimer du panier" onclick="removeCartItem(${item.id})">
+                        <button type="button" class="cart-item__remove" style="background: none; border: none; color: #ef4444; cursor: pointer; padding: 6px;" title="Supprimer du panier" onclick="removeCartItem('${uniqueDomId}')">
                             <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="1.8" fill="none"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
                         </button>
                     </div>
@@ -164,23 +168,27 @@ function renderCart() {
 /**
  * Add product to cart array and open drawer
  */
-function addToCart(id, name, price, originalPrice, image, quantity = 1) {
+function addToCart(id, name, price, originalPrice, image, quantity = 1, color = null) {
     if (!id) {
         openCart();
         return;
     }
     
-    const existingIndex = cartItems.findIndex(item => item.id == id);
+    // Find item with same ID AND same color
+    const existingIndex = cartItems.findIndex(item => item.id == id && item.color == color);
     if (existingIndex > -1) {
         cartItems[existingIndex].quantity = (cartItems[existingIndex].quantity || 1) + (parseInt(quantity) || 1);
     } else {
+        const uniqueId = id + (color ? '-' + color.replace(/\s+/g, '') : '');
         cartItems.push({
+            unique_id: uniqueId,
             id: id,
             name: name,
             price: parseFloat(price) || 0,
             originalPrice: originalPrice ? parseFloat(originalPrice) : null,
             image: image || '',
-            quantity: parseInt(quantity) || 1
+            quantity: parseInt(quantity) || 1,
+            color: color
         });
     }
     
@@ -202,8 +210,8 @@ function emptyCart() {
 /**
  * Update quantity for specific cart item
  */
-function updateCartItemQty(id, change) {
-    const index = cartItems.findIndex(item => item.id == id);
+function updateCartItemQty(uniqueId, change) {
+    const index = cartItems.findIndex(item => (item.unique_id || item.id) == uniqueId);
     if (index > -1) {
         cartItems[index].quantity = (cartItems[index].quantity || 1) + change;
         if (cartItems[index].quantity < 1) {
@@ -217,8 +225,8 @@ function updateCartItemQty(id, change) {
 /**
  * Remove specific item from cart array
  */
-function removeCartItem(id) {
-    cartItems = cartItems.filter(item => item.id != id);
+function removeCartItem(uniqueId) {
+    cartItems = cartItems.filter(item => (item.unique_id || item.id) != uniqueId);
     saveCart();
     renderCart();
 }
@@ -283,11 +291,13 @@ function updateCheckoutUI(items) {
             const itemQty = parseInt(item.quantity) || 1;
             total += itemPrice * itemQty;
 
+            const itemColor = item.color ? `<span class="preview-item-color" style="display: block; font-size: 12px; color: #64748b; margin-top: 2px;">Couleur: ${item.color}</span>` : '';
             previewHTML += `
                 <div class="preview-item-card">
                     ${item.image ? `<img src="${item.image}" class="preview-item-thumb" alt="${item.name || 'Produit'}">` : '<div class="preview-item-thumb"></div>'}
                     <div class="preview-item-info">
                         <p class="preview-item-name">${item.name || 'Produit'}</p>
+                        ${itemColor}
                         <span class="preview-item-qty">Quantité : x${itemQty}</span>
                     </div>
                     <span class="preview-item-price">${(itemPrice * itemQty).toFixed(2)} dh</span>
@@ -306,7 +316,7 @@ function updateCheckoutUI(items) {
 /**
  * Simulate "Buy Now" action directly from a product page
  */
-function buyNow(productId, name, price, image) {
+function buyNow(productId, name, price, image, color = null) {
     const qtyInput = document.getElementById('qty-input');
     const checkoutProd = document.getElementById('checkout-product-id');
     const checkoutQty = document.getElementById('checkout-quantity');
@@ -332,7 +342,8 @@ function buyNow(productId, name, price, image) {
         name: prodName,
         price: prodPrice,
         image: prodImg,
-        quantity: qty
+        quantity: qty,
+        color: color
     }]);
 
     openCheckoutModal();

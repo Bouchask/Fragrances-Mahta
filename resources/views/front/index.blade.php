@@ -43,7 +43,7 @@
         <div class="header__container">
             <div class="header__icon-left">
                 <svg viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="2" fill="none" class="hamburger-icon" onclick="openMobileNav()"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
-                <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none" onclick="openSearchModal()" style="cursor: pointer;" title="Rechercher"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
             </div>
             
             <div class="header__logo">
@@ -209,6 +209,7 @@
     </aside>
 
     @include('front.partials.checkout-modal')
+    @include('front.partials.search-modal')
     <script src="{{ asset('script.js') }}"></script>
 </body>
 </html>

@@ -35,3 +35,4 @@
         </div>
     </div>
 </aside>
+@include('front.partials.search-modal')

@@ -1,22 +1,39 @@
 <?php
 
-// Ensure Vercel Serverless environment uses /tmp for all caching and compiled views
-putenv('APP_SERVICES_CACHE=/tmp/services.php');
-putenv('APP_PACKAGES_CACHE=/tmp/packages.php');
-putenv('APP_CONFIG_CACHE=/tmp/config.php');
-putenv('APP_ROUTES_CACHE=/tmp/routes.php');
-putenv('APP_EVENTS_CACHE=/tmp/events.php');
-putenv('VIEW_COMPILED_PATH=/tmp/views');
-$_ENV['APP_SERVICES_CACHE'] = '/tmp/services.php';
-$_ENV['APP_PACKAGES_CACHE'] = '/tmp/packages.php';
-$_ENV['APP_CONFIG_CACHE'] = '/tmp/config.php';
-$_ENV['APP_ROUTES_CACHE'] = '/tmp/routes.php';
-$_ENV['APP_EVENTS_CACHE'] = '/tmp/events.php';
-$_ENV['VIEW_COMPILED_PATH'] = '/tmp/views';
+$runtimeEnv = [
+    'APP_ENV' => 'production',
+    'APP_DEBUG' => 'false',
+    'LARAVEL_STORAGE_PATH' => '/tmp/storage',
+    'APP_SERVICES_CACHE' => '/tmp/services.php',
+    'APP_PACKAGES_CACHE' => '/tmp/packages.php',
+    'APP_CONFIG_CACHE' => '/tmp/config.php',
+    'APP_ROUTES_CACHE' => '/tmp/routes.php',
+    'APP_EVENTS_CACHE' => '/tmp/events.php',
+    'VIEW_COMPILED_PATH' => '/tmp/views',
+    'LOG_CHANNEL' => 'stderr',
+    'LOG_STACK' => 'stderr',
+    'SESSION_DRIVER' => 'cookie',
+    'CACHE_STORE' => 'array',
+];
 
-// Create the compiled views directory if it doesn't exist
-if (!is_dir('/tmp/views')) {
-    mkdir('/tmp/views', 0777, true);
+foreach ($runtimeEnv as $key => $value) {
+    putenv("$key=$value");
+    $_ENV[$key] = $value;
+    $_SERVER[$key] = $value;
+}
+
+foreach ([
+    '/tmp/storage/logs',
+    '/tmp/storage/framework/cache/data',
+    '/tmp/storage/framework/sessions',
+    '/tmp/storage/framework/views',
+    '/tmp/storage/app/private',
+    '/tmp/storage/app/public',
+    '/tmp/views',
+] as $directory) {
+    if (! is_dir($directory) && ! mkdir($directory, 0777, true) && ! is_dir($directory)) {
+        throw new RuntimeException("Unable to create Laravel runtime directory: $directory");
+    }
 }
 
 require __DIR__ . '/../public/index.php';

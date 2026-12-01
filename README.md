@@ -1,126 +1,85 @@
-# 🏛️ Fragrances Mahta — Luxury E-Commerce Platform
+# Mahta Shop
 
-<p align="center">
-  <strong>An exquisite, minimalist e-commerce web application built for luxury perfumes and premium personal care products.</strong>
-</p>
+## Architecture
 
----
+- The repository root is the React 19 + Vite storefront.
+- `backend/` is the Laravel 13 JSON API and owns the PostgreSQL connection.
+- The React app calls `/api`; Vite proxies that path to the Laravel server in development. Database credentials stay in `backend/.env` and are never bundled into the browser.
+- The original root Laravel application files are not used by the React development server.
 
-## 🌟 Overview
+## Local development
 
-**Fragrances Mahta** is a modern, responsive, and performance-optimized e-commerce application powered by **Laravel 13** and **PHP 8.5**. Designed with a minimalist aesthetic, it provides customers with a frictionless, high-end shopping experience featuring a reactive multi-product shopping cart, transparent free delivery messaging, and a streamlined Cash-on-Delivery (COD) checkout system.
-
-Live Production Environment: **[https://www.mahtafragrances.com/](https://www.mahtafragrances.com/)**
-
----
-
-## ✨ Key Features
-
-### 🛍️ Customer Experience & UI/UX
-- **Sophisticated Minimalist Theme:** Clean navy, white, and royal blue palette engineered for superior readability, modern typography, and luxury positioning.
-- **Dynamic Multi-Product Cart:** Reactive client-side JavaScript cart system that persists across sessions via `localStorage`. Supports stacking multiple unique products, real-time total calculations, intuitive quantity adjustment (`+` / `-`), and individual item removal.
-- **Frictionless Checkout Modal:** No mandatory account creation required. Customers can purchase immediately via *"Acheter maintenant"* directly on product pages or submit their entire grouped cart in one click.
-- **Clean Free Delivery & COD Integration:** Subtle, brand-aligned indicators emphasizing **100% Free Shipping** and safe payment upon receipt (Cash on Delivery).
-- **Interactive Celebration Modal:** Upon order validation, users are greeted with a sleek, animated confirmation interface designed to build confidence and outline next delivery steps.
-- **Social Media Connectivity:** Embedded direct links to brand ecosystems on **Instagram** ([@nabil.mahta](https://www.instagram.com/nabil.mahta)), **Facebook**, and **TikTok** ([@mahta.fragrances](https://www.tiktok.com/@mahta.fragrances)).
-
-### ⚡ Technical Capabilities & Performance
-- **Optimized PostgreSQL Database Layer:** Built to support strict type-casting and lightning-fast query execution on serverless platforms for product catalogs and custom filters (`?collection=yahya`, `?collection=soins-capillaires`).
-- **Secure Administrative Dashboard:** Protected back-office interface allowing administrators to inspect incoming orders, view individual product items within grouped customer purchases, track addresses and phone numbers, and update catalog offerings.
-- **HTTPS & Serverless Ready:** Zero mixed-content security bottlenecks; configured natively for deployment on Vercel utilizing Serverless Functions (`api/index.php`).
-
----
-
-## 🛠️ Technology Stack
-
-| Component | Technology |
-| :--- | :--- |
-| **Backend Framework** | Laravel 13 (PHP 8.5.2) |
-| **Database** | PostgreSQL |
-| **Frontend Architecture** | Blade Templating, Vanilla CSS (Design System Tokens), Vanilla JavaScript (Stateful Cart) |
-| **Hosting & CI/CD** | Vercel Serverless Platforms |
-| **Asset Bundling** | Vite / Node 22+ |
-
----
-
-## 🚀 Local Development & Setup
-
-Follow these steps to configure and run the project in your local development environment:
-
-### 1. Prerequisites
-- **PHP** >= 8.3 (Tested on PHP 8.5.2)
-- **Composer** >= 2.x
-- **Node.js** >= 20.x & **NPM**
-- **PostgreSQL** or local database instance
-
-### 2. Installation
-Clone the repository and install project dependencies:
+Install and start the React app from the repository root:
 
 ```bash
-git clone <your-repository-url>
-cd enzo-cadamia
-
-# Install backend PHP dependencies
-composer install
-
-# Install frontend Node dependencies & build assets
 npm install
-npm run build
-```
-
-### 3. Environment Configuration
-Copy the sample environment file and generate your application key:
-
-```bash
-cp .env.example .env
-php artisan key:generate
-```
-
-Configure your database connection in `.env`:
-```ini
-DB_CONNECTION=pgsql
-DB_HOST=127.0.0.1
-DB_PORT=5432
-DB_DATABASE=your_database_name
-DB_USERNAME=your_username
-DB_PASSWORD=your_password
-```
-
-### 4. Database Migrations & Seeding
-Run migrations to generate tables for Products, Orders, and Order Items:
-
-```bash
-php artisan migrate --seed
-```
-
-### 5. Launch Local Server
-Start the Laravel development server alongside Vite (if developing frontend modules):
-
-```bash
-# Terminal 1: Laravel Server
-php artisan serve
-
-# Terminal 2 (Optional): Hot Reloading for JS/CSS
 npm run dev
 ```
 
-Visit `http://localhost:8000` in your browser to inspect the site.
-
----
-
-## ☁️ Deployment on Vercel
-
-This repository is natively formatted for seamless serverless builds on **Vercel**:
-1. Connect the git repository to your Vercel Dashboard.
-2. Ensure Vercel environment variables map correctly to your cloud PostgreSQL instance (e.g., Vercel Postgres, Supabase, Neon).
-3. Deploy directly via terminal or push to the main git branch:
+In another terminal, start the Laravel API:
 
 ```bash
-vercel --prod --yes
+cd backend
+composer install
+cp .env.example .env
+php artisan key:generate
+php artisan migrate
+php artisan serve --host 127.0.0.1 --port 8001
 ```
 
----
+Configure the backend database with `DB_CONNECTION=pgsql` and `DB_URL` in `backend/.env` to use Neon. Keep that file private; it is ignored by Git. SQLite remains the backend's default for a fresh local setup.
 
-## 📄 License
+Open the React storefront at `http://127.0.0.1:5173`. Check the API at `http://127.0.0.1:8001/api/storefront`.
 
-This software and project structure are proprietary to **Fragrances Mahta**. All rights reserved.
+## Administration
+
+The React admin panel is available at `http://127.0.0.1:5173/login`. It uses Laravel's database-backed session and CSRF protection; only users marked as administrators can sign in.
+
+Set `ADMIN_NAME`, `ADMIN_EMAIL`, and an `ADMIN_PASSWORD` of at least 12 characters in the private `backend/.env`, then create the admin account after migrating:
+
+```bash
+cd backend
+php artisan db:seed --class=AdminUserSeeder
+```
+
+The password is stored as a hash in the users table. Do not put `ADMIN_PASSWORD` in Vercel or commit it.
+
+## Tests and build
+
+```bash
+npm run build
+cd backend
+php artisan test
+```
+
+The backend tests use in-memory SQLite and do not write to Neon.
+
+## Deployment
+
+The React storefront and the Laravel API in `backend/` deploy together as one Vercel Container service. The root `Dockerfile.vercel` builds the React app into `dist/` and packages the Laravel API with FrankenPHP. `Caddyfile` serves the React app for browser routes and sends `/api/*` to Laravel.
+
+From the repository root, run `vercel link` and choose the new-project option when prompted. The project must use the **Container** framework preset; set it with:
+
+```bash
+vercel project update --framework container --yes
+```
+
+Set these Production environment variables in the Vercel project settings:
+
+- `APP_KEY` — generate a stable key with `cd backend && php artisan key:generate --show`.
+- `APP_NAME=Mahta Shop` — the backend application label. Update this value if it is already set differently in Vercel.
+- `DB_CONNECTION=pgsql` — the Laravel driver name; never put the connection URL in this variable.
+- `DB_URL` — a newly rotated PostgreSQL connection URL. Do not reuse a database password that has been exposed in chat or source control.
+- `APP_URL` — the deployed site URL.
+
+The container uses a PostgreSQL-backed Laravel session store and secure session cookies. The frontend calls the API at the same origin (`/api`), so no Vite API URL or cross-origin setting is needed. Keep secrets in Vercel's Environment Variables settings; never put them in `vercel.json`, Docker images, or Git.
+
+After setting the variables, apply database migrations and create the administrator once from a trusted machine whose private `backend/.env` points to the intended database and contains `ADMIN_NAME`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD`:
+
+```bash
+cd backend
+php artisan migrate --force
+php artisan db:seed --class=AdminUserSeeder --force
+```
+
+Do not run database migrations at container startup; the Neon schema is managed separately. Then deploy from the repository root with `vercel deploy --prod`. The container filesystem is ephemeral, so persistent uploads must use external object storage.

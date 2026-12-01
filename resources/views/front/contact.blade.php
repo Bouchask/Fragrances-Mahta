@@ -3,16 +3,16 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Contact & Service Client - Fragrances Mahta</title>
-    <meta name="description" content="Contacter le service client Fragrances Mahta pour vos commandes de soins capillaires, élixirs et lissages professionnels au Maroc. Assistance rapide et professionnelle.">
-    <meta name="keywords" content="Contact Fragrances Mahta, service client, téléphone cosmétique maroc, assistance commande">
+    <title>Contact & Service Client - Mahta Shop</title>
+    <meta name="description" content="Contacter le service client Mahta Shop pour vos commandes de soins capillaires, élixirs et lissages professionnels au Maroc. Assistance rapide et professionnelle.">
+    <meta name="keywords" content="Contact Mahta Shop, service client, téléphone cosmétique maroc, assistance commande">
     <meta name="robots" content="index, follow">
     <link rel="canonical" href="{{ url()->current() }}">
     <meta property="og:type" content="website">
-    <meta property="og:title" content="Contact & Service Client - Fragrances Mahta">
-    <meta property="og:description" content="Besoin d'aide ou d'un renseignement sur nos produits ? Contactez l'équipe Fragrances Mahta.">
+    <meta property="og:title" content="Contact & Service Client - Mahta Shop">
+    <meta property="og:description" content="Besoin d'aide ou d'un renseignement sur nos produits ? Contactez l'équipe Mahta Shop.">
     <meta property="og:url" content="{{ url()->current() }}">
-    <meta property="og:site_name" content="Fragrances Mahta">
+    <meta property="og:site_name" content="Mahta Shop">
     <meta property="og:image" content="{{ asset('image/accuel.webp') }}">
     <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -21,9 +21,9 @@
     {
       "@@context": "https://schema.org",
       "@@type": "ContactPage",
-      "name": "Contact & Service Client - Fragrances Mahta",
+      "name": "Contact & Service Client - Mahta Shop",
       "url": "{{ url()->current() }}",
-      "description": "Page de contact officielle et support client pour Fragrances Mahta au Maroc."
+      "description": "Page de contact officielle et support client pour Mahta Shop au Maroc."
     }
     </script>
     @include('front.partials.analytics')
@@ -43,7 +43,7 @@
                 <a href="{{ route('home') }}" style="text-decoration: none; color: inherit;">
                     <h2 style="display: inline-flex; align-items: center; gap: 10px; margin: 0;">
                         <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="color: #cbd5e1; flex-shrink: 0;"><path d="M3 7l1-4h16l1 4"></path><path d="M2 7h20v4a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2 2 2 0 0 1-2 2h-2a2 2 0 0 1-2-2 2 2 0 0 1-2 2H9a2 2 0 0 1-2-2 2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7z"></path><path d="M4 13v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"></path><line x1="12" y1="17" x2="12" y2="22"></line></svg>
-                        <span>Fragrances Mahta</span>
+                        <span>Mahta Shop</span>
                     </h2>
                 </a>
             </div>
@@ -69,7 +69,7 @@
                 <span class="contact-hero__tag">✨ Service Client & Assistance Au Maroc</span>
                 <h1 class="contact-hero__title">Comment pouvons-nous vous aider ?</h1>
                 <p class="contact-hero__subtitle">
-                    Que vous ayez une question sur nos soins capillaires, un besoin de conseil personnalisé ou pour suivre votre expédition, notre équipe chez <strong style="color: #60a5fa;">Fragrances Mahta</strong> est à votre disposition.
+                    Que vous ayez une question sur nos soins capillaires, un besoin de conseil personnalisé ou pour suivre votre expédition, notre équipe chez <strong style="color: #60a5fa;">Mahta Shop</strong> est à votre disposition.
                 </p>
             </div>
         </section>
@@ -195,7 +195,7 @@
     <footer class="footer">
         <div class="footer__content">
             <div class="footer__block">
-                <a href="{{ route('home') }}" style="text-decoration: none; color: inherit;"><h3>Fragrances Mahta</h3></a>
+                <a href="{{ route('home') }}" style="text-decoration: none; color: inherit;"><h3>Mahta Shop</h3></a>
                 <p>Découvrez notre sélection exclusive de parfums authentiques, décants, et soins capillaires.</p>
                 <div style="display: flex; gap: 16px; align-items: center; margin-top: 15px;">
                     @include('front.partials.social-icons')
@@ -219,7 +219,7 @@
             </div>
         </div>
         <div class="footer__bottom">
-            <p>&copy; 2026, Fragrances Mahta. Tous droits réservés.</p>
+            <p>&copy; 2026, Mahta Shop. Tous droits réservés.</p>
         </div>
     </footer>
 
@@ -580,7 +580,7 @@
         const subject = document.getElementById('c-subject').value || 'Demande de renseignement';
         const message = document.getElementById('c-message').value;
 
-        let whatsappText = `Salam Fragrances Mahta! 🌸\n\n`;
+        let whatsappText = `Salam Mahta Shop! 🌸\n\n`;
         whatsappText += `👤 *Nom* : ${name}\n`;
         whatsappText += `📞 *Téléphone* : ${phone}\n`;
         whatsappText += `📌 *Sujet* : ${subject}\n\n`;

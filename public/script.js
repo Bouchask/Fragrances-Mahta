@@ -254,6 +254,15 @@ function updateQty(change) {
 
     if (newVal < 1) newVal = 1;
     qtyInput.value = newVal;
+
+    const orderQuantity = document.getElementById('product-order-quantity');
+    if (orderQuantity) orderQuantity.value = newVal;
+
+    const submitButton = document.getElementById('product-order-submit');
+    if (submitButton) {
+        const unitPrice = parseFloat(submitButton.dataset.unitPrice) || 0;
+        submitButton.textContent = `تأكيد الطلب — ${(unitPrice * newVal).toFixed(2)} درهم`;
+    }
 }
 
 function openCheckoutModal() {

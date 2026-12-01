@@ -1220,6 +1220,127 @@ a {
     color: #ffffff;
 }
 
+/* Arabic cash-on-delivery form on product pages */
+.product-order-form {
+    direction: rtl;
+    margin-top: 22px;
+    padding: 14px 12px 12px;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    background: #ffffff;
+    box-shadow: 0 1px 5px rgba(15, 23, 42, 0.08);
+    font-family: Tahoma, Arial, sans-serif;
+}
+
+.product-order-form__title {
+    margin: 0 0 20px;
+    color: #169447;
+    text-align: center;
+    font-size: 22px;
+    font-weight: 700;
+    line-height: 1.5;
+}
+
+.product-order-form__field {
+    margin-bottom: 10px;
+}
+
+.product-order-form__field label {
+    display: block;
+    margin: 0 0 6px;
+    color: #21874a;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.product-order-form__field label span {
+    color: #c0392b;
+}
+
+.product-order-form__control {
+    display: flex;
+    flex-direction: row-reverse;
+    min-height: 48px;
+    overflow: hidden;
+    border: 1px solid #d1d5db;
+    border-radius: 7px;
+    background: #ffffff;
+    transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.product-order-form__control:focus-within {
+    border-color: #169447;
+    box-shadow: 0 0 0 2px rgba(22, 148, 71, 0.12);
+}
+
+.product-order-form__control input {
+    flex: 1;
+    min-width: 0;
+    padding: 11px 12px;
+    border: 0;
+    outline: 0;
+    color: #263238;
+    background: transparent;
+    text-align: right;
+    direction: rtl;
+    font: inherit;
+    font-size: 13px;
+}
+
+.product-order-form__control input::placeholder {
+    color: #9ca3af;
+    opacity: 1;
+}
+
+.product-order-form__icon {
+    display: grid;
+    flex: 0 0 48px;
+    place-items: center;
+    border-left: 1px solid #d1d5db;
+    color: #169447;
+    background: #f8faf9;
+}
+
+.product-order-form__icon svg {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 2;
+}
+
+.product-order-form__submit {
+    width: 100%;
+    min-height: 48px;
+    margin-top: 2px;
+    border: 0;
+    border-radius: 6px;
+    color: #ffffff;
+    background: #169447;
+    font-family: inherit;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background-color 0.18s ease;
+}
+
+.product-order-form__submit:hover {
+    background: #117a39;
+}
+
+.product-order-form__error {
+    display: block;
+    margin-top: 4px;
+    color: #c0392b;
+    font-size: 12px;
+}
+
+.product-order-form__general-error {
+    margin-bottom: 0;
+}
+
 @media (max-width: 768px) {
     .collection-pills-container {
         justify-content: flex-start;

@@ -14,7 +14,9 @@ class CheckoutController extends Controller
         $request->validate([
             'name' => 'required|string|max:255',
             'phone' => 'required|string|max:50',
-            'city' => 'required|string|max:500',
+            'city' => 'nullable|required_without:delivery_city|string|max:255',
+            'delivery_city' => 'nullable|required_without:city|string|max:80',
+            'delivery_address' => 'nullable|required_with:delivery_city|string|max:170',
             'product_id' => 'nullable|exists:products,id',
             'quantity' => 'nullable|integer|min:1',
             'color' => 'nullable|string',
@@ -61,11 +63,17 @@ class CheckoutController extends Controller
             return redirect()->back()->withErrors(['error' => 'Aucun produit sélectionné pour la commande.']);
         }
 
+        $deliveryCity = trim((string) $request->input('delivery_city'));
+        $deliveryAddress = trim((string) $request->input('delivery_address'));
+        $deliveryLocation = $deliveryCity !== ''
+            ? implode(', ', array_filter([$deliveryCity, $deliveryAddress]))
+            : trim((string) $request->input('city'));
+
         // Create Order
         $order = Order::create([
             'name' => $request->name,
             'phone' => $request->phone,
-            'city' => $request->city,
+            'city' => $deliveryLocation,
             'total_price' => $totalPrice,
             'status' => 'Créé'
         ]);
@@ -82,10 +90,10 @@ class CheckoutController extends Controller
         }
 
         // Build simple & strict Darija Arabic WhatsApp confirmation message
-        $whatsappMsg = "السلام عليكم، يلاه درت طلبية عند Fragrances Mahta وبغيت نأكدها: 🌸\n\n";
+        $whatsappMsg = "السلام عليكم، يلاه درت طلبية عند Mahta Shop وبغيت نأكدها: 🌸\n\n";
         $whatsappMsg .= "👤 *الاسم:* " . $request->name . "\n";
         $whatsappMsg .= "📞 *الهاتف:* " . $request->phone . "\n";
-        $whatsappMsg .= "📍 *العنوان:* " . $request->city . "\n\n";
+        $whatsappMsg .= "📍 *العنوان:* " . $deliveryLocation . "\n\n";
         $whatsappMsg .= "🛍️ *الطلب:* \n";
         foreach ($itemsToOrder as $item) {
             $colorText = isset($item['color']) && $item['color'] ? " (اللون: " . $item['color'] . ")" : "";

@@ -72,8 +72,11 @@ Thumbs.db
 *.log
 **/storage/logs/*.log
 /public/build
+!/public/build/
+!/public/build/**
 /public/hot
 /public/storage
+/dist
 /public/fonts-manifest.dev.json
 /bootstrap/cache/*
 !/bootstrap/cache/.gitignore
@@ -95,3 +98,5 @@ _ide_helper_models.php
 coverage/
 Homestead.json
 Homestead.yaml
+.vercel
+.env*

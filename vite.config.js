@@ -1,17 +1,22 @@
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 
-export default defineConfig({
-    plugins: [react()],
-    server: {
-        host: '127.0.0.1',
-        port: 5173,
-        open: true,
-        proxy: {
-            '/api': {
-                target: 'http://127.0.0.1:8001',
-                changeOrigin: true,
+export default defineConfig(({ mode }) => {
+    const env = loadEnv(mode, process.cwd(), '');
+
+    return {
+        plugins: [react()],
+        server: {
+            host: '127.0.0.1',
+            port: 5173,
+            open: true,
+            proxy: {
+                '/api': {
+                    // Laravel's `php artisan serve` default port. Override when needed.
+                    target: env.VITE_API_PROXY_TARGET || 'http://127.0.0.1:8000',
+                    changeOrigin: true,
+                },
             },
         },
-    },
+    };
 });

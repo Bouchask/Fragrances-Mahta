@@ -16,7 +16,7 @@ return new class extends Migration
             $table->decimal('price', 10, 2);
             $table->decimal('original_price', 10, 2)->nullable();
             $table->integer('quantity')->default(0);
-            $table->longText('image_data')->nullable();
+            $table->string('image_url')->nullable();
             $table->text('description')->nullable();
             $table->boolean('is_active')->default(true);
             $table->timestamps();

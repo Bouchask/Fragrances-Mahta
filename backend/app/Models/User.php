@@ -17,6 +17,18 @@ class User extends Authenticatable
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
+    public function isAdmin(): bool
+    {
+        if (! empty($this->attributes['is_admin'])) return true;
+
+        $adminEmail = config('admin.email');
+
+        // Keep the configured owner account administrative after the role-column migration.
+        return is_string($adminEmail)
+            && $adminEmail !== ''
+            && strcasecmp($this->email, $adminEmail) === 0;
+    }
+
     /**
      * Get the attributes that should be cast.
      *

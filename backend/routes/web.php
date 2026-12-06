@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\Admin\CollectionController;
 use App\Http\Controllers\Api\Admin\DashboardController;
 use App\Http\Controllers\Api\Admin\OrderController;
 use App\Http\Controllers\Api\Admin\ProductController;
+use App\Http\Controllers\Api\Admin\SocialLinksController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -13,6 +14,7 @@ Route::get('/', function () {
 });
 
 Route::prefix('api/admin')->group(function () {
+    Route::get('/bootstrap', [AuthController::class, 'bootstrap']);
     Route::get('/csrf', [AuthController::class, 'csrf']);
     Route::get('/me', [AuthController::class, 'me']);
     Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1');
@@ -41,5 +43,8 @@ Route::prefix('api/admin')->group(function () {
         Route::post('/banners', [BannerController::class, 'store']);
         Route::patch('/banners/{banner}', [BannerController::class, 'update']);
         Route::delete('/banners/{banner}', [BannerController::class, 'destroy']);
+
+        Route::get('/social-links', [SocialLinksController::class, 'show']);
+        Route::put('/social-links', [SocialLinksController::class, 'update']);
     });
 });

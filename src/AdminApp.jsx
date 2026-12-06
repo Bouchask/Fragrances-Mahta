@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import './admin.css';
 
 const adminApi = '/api/admin';
+const storefrontUpdateKey = 'mahta_storefront_updated_at';
 const statuses = ['Créé', 'Validation de confirmation', 'Livré', 'Retour'];
 const statusNames = {
     'Créé': 'Nouveau',
@@ -26,9 +27,10 @@ async function request(path, { method = 'GET', body, csrfToken } = {}) {
 
     let payload;
     try {
-        payload = await response.json();
+        const responseText = await response.text();
+        payload = responseText ? JSON.parse(responseText) : {};
     } catch {
-        throw new Error('Le backend a renvoyé une réponse invalide.');
+        throw new Error(`Le serveur API a renvoyé une réponse non JSON (HTTP ${response.status}). Vérifiez que Laravel tourne sur le port configuré dans vite.config.js.`);
     }
 
     if (!response.ok) {
@@ -39,6 +41,14 @@ async function request(path, { method = 'GET', body, csrfToken } = {}) {
     }
 
     return payload;
+}
+
+function notifyStorefrontUpdated() {
+    try {
+        localStorage.setItem(storefrontUpdateKey, String(Date.now()));
+    } catch (error) {
+        console.warn('La mise à jour de la boutique ne peut pas être signalée aux autres onglets.', error);
+    }
 }
 
 function formatPrice(value) {
@@ -53,9 +63,68 @@ function formatDate(value) {
     }).format(new Date(value));
 }
 
+function adminImageSource(value) {
+    if (!value) return '/image/lizze/lizze_hair_straightener_macro.webp';
+    if (/^https:\/\/res\.cloudinary\.com\/[^/]+\/image\/upload\//i.test(value)) {
+        return value.replace('/image/upload/', '/image/upload/f_auto,q_auto,w_160/');
+    }
+    if (/^(https?:|data:|\/)/i.test(value)) return value;
+    return `/${value.replace(/^\/+/, '')}`;
+}
+
+function whatsappPhone(phone) {
+    let digits = String(phone || '').replace(/\D/g, '');
+
+    if (digits.startsWith('00')) digits = digits.slice(2);
+    else if (digits.startsWith('0')) digits = `212${digits.slice(1)}`;
+
+    return /^\d{8,15}$/.test(digits) ? digits : '';
+}
+
+function orderConfirmationMessage(order) {
+    // The order API stores city and street address together in `city`.
+    const [city = '', ...addressParts] = String(order.city || '').split(/,\s*/);
+    const address = addressParts.join(', ').trim();
+    const total = `${Number(order.total_price || 0).toFixed(2)} درهم`;
+
+    return [
+        'السلام عليكم، مرحباً بكم في MAHTA SHOP 🛍️',
+        '',
+        'توصلنا بطلبكم بنجاح.',
+        '',
+        'المرجو التأكد من المعلومات المدخلة:',
+        `- الاسم الكامل: 👤 ${order.name || '—'}`,
+        `- رقم الهاتف: 📱 ${order.phone || '—'}`,
+        `- المدينة: 📍 ${city || '—'}`,
+        `- العنوان: 🏠 ${address || '—'}`,
+        `- المبلغ الإجمالي: 💰 ${total}`,
+        '',
+        'هل تؤكدون الطلب وأنتم مستعدون لاستلامه؟',
+        '',
+        '🚚 التوصيل مجاني لجميع مدن المغرب.',
+        '',
+        'شكراً على ثقتكم في MAHTA SHOP ❤️',
+    ].join('\n');
+}
+
+function orderWhatsAppUrl(order) {
+    const phone = whatsappPhone(order.phone);
+    const text = encodeURIComponent(orderConfirmationMessage(order));
+    return `https://api.whatsapp.com/send?phone=${phone}&text=${text}`;
+}
+
+function WhatsAppIcon() {
+    return (
+        <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+            <path d="M20.52 3.48A11.8 11.8 0 0 0 12.12 0C5.58 0 .26 5.32.26 11.86c0 2.09.55 4.13 1.6 5.93L.16 24l6.37-1.67a11.87 11.87 0 0 0 5.59 1.42h.01c6.53 0 11.85-5.32 11.86-11.86a11.8 11.8 0 0 0-3.47-8.41ZM12.13 21.7a9.85 9.85 0 0 1-5.02-1.37l-.36-.21-3.78.99 1.01-3.69-.24-.38a9.81 9.81 0 0 1-1.51-5.18c0-5.45 4.44-9.89 9.9-9.89a9.83 9.83 0 0 1 7 2.9 9.83 9.83 0 0 1 2.89 7c0 5.46-4.44 9.9-9.89 9.9Zm5.43-7.41c-.3-.15-1.77-.87-2.04-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.4-1.47-.89-.8-1.49-1.78-1.66-2.08-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.07-.15-.67-1.62-.92-2.22-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.49s1.07 2.89 1.22 3.09c.15.2 2.1 3.2 5.08 4.49.71.31 1.26.5 1.69.64.71.23 1.36.2 1.87.12.57-.08 1.77-.72 2.02-1.42.25-.7.25-1.3.17-1.42-.07-.12-.27-.2-.57-.35Z" />
+        </svg>
+    );
+}
+
 function useAdminSession() {
     const [csrfToken, setCsrfToken] = useState('');
     const [user, setUser] = useState(null);
+    const [dashboard, setDashboard] = useState(null);
     const [ready, setReady] = useState(false);
     const [error, setError] = useState('');
     const isLoginPage = window.location.pathname.replace(/\/+$/, '') === '/login';
@@ -65,15 +134,14 @@ function useAdminSession() {
 
         async function initialize() {
             try {
-                const csrf = await request('/csrf');
+                const wantsDashboard = ['/admin', '/admin/dashboard'].includes(window.location.pathname.replace(/\/+$/, '') || '/');
+                const bootstrap = await request(`/bootstrap${wantsDashboard ? '?include_dashboard=1' : ''}`);
                 if (!active) return;
-                setCsrfToken(csrf.data.token);
+                setCsrfToken(bootstrap.data.csrf_token);
 
-                const session = await request('/me');
-                if (!active) return;
-
-                if (session.data) {
-                    setUser(session.data);
+                if (bootstrap.data.user) {
+                    setUser(bootstrap.data.user);
+                    setDashboard(bootstrap.data.dashboard);
                     if (isLoginPage || window.location.pathname.replace(/\/+$/, '') === '/admin') {
                         window.location.replace('/admin/dashboard');
                         return;
@@ -95,7 +163,7 @@ function useAdminSession() {
         };
     }, [isLoginPage]);
 
-    return { csrfToken, setCsrfToken, user, setUser, ready, error, setError };
+    return { csrfToken, setCsrfToken, user, setUser, dashboard, ready, error, setError };
 }
 
 function LoginPage({ csrfToken, setCsrfToken, setUser, error: initError }) {
@@ -115,9 +183,8 @@ function LoginPage({ csrfToken, setCsrfToken, setUser, error: initError }) {
                 csrfToken,
                 body: { email, password },
             });
-            const csrf = await request('/csrf');
-            setCsrfToken(csrf.data.token);
-            setUser(result.data);
+            setCsrfToken(result.data.csrf_token);
+            setUser({ id: result.data.id, name: result.data.name, email: result.data.email });
             window.location.assign('/admin/dashboard');
         } catch (loginError) {
             setError(loginError.message);
@@ -181,10 +248,18 @@ function AdminApp() {
     const [loading, setLoading] = useState(false);
     const [refreshKey, setRefreshKey] = useState(0);
     const [orderFilters, setOrderFilters] = useState({});
-    const [productSearch, setProductSearch] = useState('');
+    const [productFilters, setProductFilters] = useState({ search: '', collection_id: '', visibility: '', stock: '', page: 1 });
+    const initialDashboardApplied = useRef(false);
+    const previousProductSearch = useRef(productFilters.search);
 
     useEffect(() => {
         if (!session.ready || !session.user || loginPage) return undefined;
+        if (validSection === 'dashboard' && session.dashboard && refreshKey === 0 && !initialDashboardApplied.current) {
+            initialDashboardApplied.current = true;
+            setData(session.dashboard);
+            setLoading(false);
+            return undefined;
+        }
         let active = true;
         setLoading(true);
         setPageError('');
@@ -198,8 +273,11 @@ function AdminApp() {
                     ).toString();
                     if (query) path += `?${query}`;
                 }
-                if (validSection === 'products' && productSearch) {
-                    path += `?${new URLSearchParams({ search: productSearch })}`;
+                if (validSection === 'products') {
+                    const query = new URLSearchParams(
+                        Object.entries(productFilters).filter(([, value]) => value !== '' && value !== null),
+                    ).toString();
+                    if (query) path += `?${query}`;
                 }
                 const result = await request(path);
                 if (active) setData(result.data);
@@ -210,11 +288,14 @@ function AdminApp() {
             }
         }
 
-        load();
+        const searchChanged = validSection === 'products' && previousProductSearch.current !== productFilters.search;
+        previousProductSearch.current = productFilters.search;
+        const timer = window.setTimeout(load, searchChanged ? 250 : 0);
         return () => {
             active = false;
+            window.clearTimeout(timer);
         };
-    }, [session.ready, session.user, loginPage, validSection, orderFilters, productSearch, refreshKey]);
+    }, [session.ready, session.user, session.dashboard, loginPage, validSection, orderFilters, productFilters, refreshKey]);
 
     useEffect(() => {
         document.title = loginPage ? 'Connexion admin — Mahta Shop' : 'Administration — Mahta Shop';
@@ -251,6 +332,7 @@ function AdminApp() {
             body,
             csrfToken: session.csrfToken,
         });
+        if (/^\/(products|collections|banners|social-links)(\/|$)/.test(path)) notifyStorefrontUpdated();
         setRefreshKey((key) => key + 1);
         return result;
     }
@@ -301,11 +383,12 @@ function AdminApp() {
                 </header>
                 <main className="adm-content">
                     {pageError && <p className="adm-alert adm-alert--error" role="alert">{pageError}</p>}
+                    {loading && data && <p className="adm-sync-banner" role="status"><span className="adm-sync-spinner" />Actualisation des données…</p>}
                     {loading && !data ? (
                         <div className="adm-loading">Chargement des données…</div>
                     ) : (
                         <>
-                            {validSection === 'dashboard' && <DashboardView data={data} />}
+                            {validSection === 'dashboard' && <DashboardView data={data || session.dashboard} />}
                             {validSection === 'orders' && (
                                 <OrdersView
                                     data={data}
@@ -319,8 +402,8 @@ function AdminApp() {
                                 <ProductsView
                                     data={data}
                                     mutate={mutate}
-                                    search={productSearch}
-                                    setSearch={setProductSearch}
+                                    filters={productFilters}
+                                    setFilters={setProductFilters}
                                 />
                             )}
                             {validSection === 'collections' && (
@@ -346,46 +429,69 @@ function AdminApp() {
 function DashboardView({ data }) {
     if (!data) return null;
     const stats = [
-        ['Commandes', data.stats.orders_total, 'Toutes les commandes'],
-        ['À traiter', data.stats.orders_new, 'Nouvelles commandes'],
-        ['Produits', data.stats.products_total, 'Dans le catalogue'],
-        ['Collections', data.stats.collections_total, 'Collections disponibles'],
+        { label: 'Commandes', value: data.stats.orders_total, caption: 'Depuis l’ouverture', mark: '↗', tone: 'blue' },
+        { label: 'Aujourd’hui', value: data.stats.orders_today ?? 0, caption: 'Commandes reçues', mark: '◷', tone: 'violet' },
+        { label: 'À traiter', value: data.stats.orders_new, caption: 'En attente de confirmation', mark: '!', tone: 'amber' },
+        { label: 'Produits', value: data.stats.products_total, caption: 'Références au catalogue', mark: '◇', tone: 'green' },
+        { label: 'Collections', value: data.stats.collections_total, caption: 'Dans la boutique', mark: '▦', tone: 'rose' },
+        { label: 'Stock faible', value: data.stats.products_low_stock ?? 0, caption: '5 unités ou moins', mark: '↓', tone: 'red' },
     ];
 
     return (
         <section>
             <div className="adm-welcome">
-                <div><p className="adm-eyebrow">VOTRE BOUTIQUE EN UN COUP D’ŒIL</p><h2>Bienvenue dans votre espace de gestion.</h2></div>
-                <div className="adm-revenue"><span>Chiffre d’affaires enregistré</span><b>{formatPrice(data.stats.revenue_total)}</b></div>
+                <div className="adm-welcome-copy">
+                    <p className="adm-eyebrow">VOTRE BOUTIQUE EN UN COUP D’ŒIL</p>
+                    <h2>Bonjour, voici l’essentiel de votre activité.</h2>
+                    <span className="adm-welcome-date">{new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date())}</span>
+                </div>
+                <div className="adm-revenue"><span>Chiffre d’affaires livré</span><b>{formatPrice(data.stats.revenue_total)}</b><small>Commandes marquées « Livré »</small></div>
             </div>
             <div className="adm-stat-grid">
-                {stats.map(([label, value, caption]) => (
-                    <article className="adm-stat-card" key={label}>
-                        <span>{label}</span><b>{value}</b><small>{caption}</small>
+                {stats.map((stat) => (
+                    <article className={`adm-stat-card adm-stat-card--${stat.tone}`} key={stat.label}>
+                        <div className="adm-stat-card__top"><span>{stat.label}</span><i aria-hidden="true">{stat.mark}</i></div>
+                        <b>{stat.value}</b><small>{stat.caption}</small>
                     </article>
                 ))}
             </div>
-            <section className="adm-panel">
-                <div className="adm-panel-heading"><div><p className="adm-eyebrow">ACTIVITÉ RÉCENTE</p><h2>Dernières commandes</h2></div><a className="adm-text-link" href="/admin/orders">Toutes les commandes →</a></div>
-                <OrderTable orders={data.recent_orders || []} compact />
-                {!data.recent_orders?.length && <p className="adm-empty">Aucune commande pour le moment.</p>}
-            </section>
+            <div className="adm-dashboard-panels">
+                <section className="adm-panel">
+                    <div className="adm-panel-heading"><div><p className="adm-eyebrow">ACTIVITÉ RÉCENTE</p><h2>Dernières commandes</h2></div><a className="adm-text-link" href="/admin/orders">Toutes les commandes →</a></div>
+                    <OrderTable orders={data.recent_orders || []} compact />
+                    {!data.recent_orders?.length && <p className="adm-empty">Aucune commande pour le moment.</p>}
+                </section>
+                <section className="adm-panel adm-stock-panel">
+                    <div className="adm-panel-heading"><div><p className="adm-eyebrow">À SURVEILLER</p><h2>Stock à réapprovisionner</h2></div><a className="adm-text-link" href="/admin/products">Gérer les produits →</a></div>
+                    {(data.low_stock_products || []).length ? (
+                        <ul className="adm-stock-list">
+                            {data.low_stock_products.map((product) => (
+                                <li key={product.id}>
+                                    <span className="adm-stock-icon" aria-hidden="true">◇</span>
+                                    <span className="adm-stock-name"><b>{product.name}</b><small>{product.collection_name || 'Sans collection'}</small></span>
+                                    <span className={`adm-stock-quantity${product.quantity === 0 ? ' is-empty' : ''}`}>{product.quantity === 0 ? 'Épuisé' : `${product.quantity} restant${product.quantity > 1 ? 's' : ''}`}</span>
+                                </li>
+                            ))}
+                        </ul>
+                    ) : <p className="adm-stock-clear">Tout va bien, aucun produit actif n’est sous le seuil de 6 unités.</p>}
+                </section>
+            </div>
         </section>
     );
 }
 
 function OrderTable({ orders, onStatusChange, onDelete, compact = false }) {
     return (
-        <div className="adm-table-wrap">
+        <div className={`adm-table-wrap${compact ? '' : ' adm-table-wrap--orders'}`}>
             <table className="adm-table">
                 <thead><tr><th>Commande</th><th>Client</th><th>Articles</th><th>Total</th><th>Statut</th>{!compact && <th>Actions</th>}</tr></thead>
                 <tbody>
                     {orders.map((order) => (
                         <tr key={order.id}>
-                            <td><b>#{order.id}</b><small>{formatDate(order.created_at)}</small></td>
-                            <td>{order.name}<small>{order.phone} · {order.city}</small></td>
-                            <td>{(order.items || []).map((item) => `${item.product?.name || 'Produit'} × ${item.quantity}${item.color ? ` (${item.color})` : ''}`).join(', ') || '—'}</td>
-                            <td><b>{formatPrice(order.total_price)}</b></td>
+                            <td><span className="adm-order-id">#{order.id}</span><small>{formatDate(order.created_at)}</small></td>
+                            <td><b>{order.name}</b><small><a className="adm-order-phone" href={`tel:${String(order.phone || '').replace(/[^+\d]/g, '')}`}>{order.phone}</a> · {order.city}</small></td>
+                            <td><div className="adm-order-items">{(order.items || []).slice(0, 2).map((item) => <span key={item.id || `${item.product_id}-${item.color || ''}`}>{item.product?.name || 'Produit'} <b>× {item.quantity}</b>{item.color && <small>{item.color}</small>}</span>)}{(order.items || []).length > 2 && <small>+ {(order.items || []).length - 2} autre(s) article(s)</small>}{!order.items?.length && '—'}</div></td>
+                            <td><b className="adm-order-total">{formatPrice(order.total_price)}</b></td>
                             <td>
                                 {onStatusChange ? (
                                     <select className="adm-status-select" value={order.status} onChange={(event) => onStatusChange(order, event.target.value)}>
@@ -393,11 +499,42 @@ function OrderTable({ orders, onStatusChange, onDelete, compact = false }) {
                                     </select>
                                 ) : <span className={`adm-badge adm-badge--${statuses.indexOf(order.status)}`}>{statusNames[order.status] || order.status}</span>}
                             </td>
-                            {!compact && <td><button className="adm-button adm-button--danger adm-button--small" onClick={() => onDelete(order)}>Supprimer</button></td>}
+                            {!compact && (
+                                <td>
+                                    <div className="adm-row-actions">
+                                        {whatsappPhone(order.phone) ? (
+                                            <a
+                                                className="adm-button adm-button--whatsapp adm-button--small adm-button--icon"
+                                                href={orderWhatsAppUrl(order)}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                aria-label={`Préparer la confirmation WhatsApp de la commande #${order.id}`}
+                                                title="Écrire au client sur WhatsApp"
+                                            >
+                                                <WhatsAppIcon />
+                                            </a>
+                                        ) : (
+                                            <span className="adm-button adm-button--light adm-button--small" title="Numéro de téléphone invalide">
+                                                Téléphone invalide
+                                            </span>
+                                        )}
+                                        <button className="adm-button adm-button--danger adm-button--small" onClick={() => onDelete(order)}>Supprimer</button>
+                                    </div>
+                                </td>
+                            )}
                         </tr>
                     ))}
                 </tbody>
             </table>
+            {!compact && <div className="adm-order-cards">{orders.map((order) => (
+                <article className="adm-order-card" key={order.id}>
+                    <div className="adm-order-card__head"><span><b>Commande #{order.id}</b><small>{formatDate(order.created_at)}</small></span><span className={`adm-badge adm-badge--${statuses.indexOf(order.status)}`}>{statusNames[order.status] || order.status}</span></div>
+                    <div className="adm-order-card__customer"><b>{order.name}</b><a href={`tel:${String(order.phone || '').replace(/[^+\d]/g, '')}`}>{order.phone}</a><span>{order.city}</span></div>
+                    <div className="adm-order-card__items">{(order.items || []).map((item) => <span key={item.id || `${item.product_id}-${item.color || ''}`}>{item.product?.name || 'Produit'} × {item.quantity}{item.color ? ` — ${item.color}` : ''}</span>)}{!order.items?.length && <span>Aucun article détaillé</span>}</div>
+                    <div className="adm-order-card__footer"><strong>{formatPrice(order.total_price)}</strong>{onStatusChange ? <select className="adm-status-select" aria-label={`Statut de la commande ${order.id}`} value={order.status} onChange={(event) => onStatusChange(order, event.target.value)}>{statuses.map((status) => <option key={status} value={status}>{statusNames[status]}</option>)}</select> : <span className={`adm-badge adm-badge--${statuses.indexOf(order.status)}`}>{statusNames[order.status] || order.status}</span>}</div>
+                    <div className="adm-row-actions">{whatsappPhone(order.phone) && <a className="adm-button adm-button--whatsapp adm-button--small adm-button--icon" href={orderWhatsAppUrl(order)} target="_blank" rel="noopener noreferrer" aria-label={`Écrire au client sur WhatsApp pour la commande ${order.id}`} title="Écrire au client sur WhatsApp"><WhatsAppIcon /></a>}<button className="adm-button adm-button--danger adm-button--small" onClick={() => onDelete(order)}>Supprimer</button></div>
+                </article>
+            ))}</div>}
         </div>
     );
 }
@@ -406,6 +543,8 @@ function OrdersView({ data, filters, setFilters, mutate, setPageError }) {
     const [draft, setDraft] = useState(filters);
     const orders = data?.items || [];
     const filterOptions = data?.filters;
+
+    useEffect(() => setDraft(filters), [filters]);
 
     async function changeStatus(order, status) {
         try {
@@ -433,17 +572,17 @@ function OrdersView({ data, filters, setFilters, mutate, setPageError }) {
                     setFilters({ ...draft, page: 1 });
                 }}
             >
-                <div className="adm-panel-heading"><div><p className="adm-eyebrow">RECHERCHE & FILTRES</p><h2>Retrouver une commande</h2></div></div>
+                <div className="adm-panel-heading"><div><p className="adm-eyebrow">GESTION DES VENTES</p><h2>Filtres des commandes</h2><small className="adm-panel-description">Affinez par date, statut ou contenu de commande.</small></div></div>
                 <div className="adm-filter-grid">
                     <label>Date<input type="date" value={draft.date || ''} onChange={(event) => setDraft({ ...draft, date: event.target.value })} /></label>
                     <label>Statut<select value={draft.status || ''} onChange={(event) => setDraft({ ...draft, status: event.target.value })}><option value="">Tous les statuts</option>{(filterOptions?.statuses || statuses).map((status) => <option key={status} value={status}>{statusNames[status] || status}</option>)}</select></label>
                     <label>Produit<select value={draft.product_id || ''} onChange={(event) => setDraft({ ...draft, product_id: event.target.value })}><option value="">Tous les produits</option>{(filterOptions?.products || []).map((product) => <option key={product.id} value={product.id}>{product.name}</option>)}</select></label>
                     <label>Collection<select value={draft.collection_id || ''} onChange={(event) => setDraft({ ...draft, collection_id: event.target.value })}><option value="">Toutes les collections</option>{(filterOptions?.collections || []).map((collection) => <option key={collection.id} value={collection.id}>{collection.name}</option>)}</select></label>
-                    <div className="adm-filter-actions"><button className="adm-button adm-button--primary">Filtrer</button><button type="button" className="adm-button adm-button--light" onClick={() => { setDraft({}); setFilters({}); }}>Réinitialiser</button></div>
+                    <div className="adm-filter-actions"><button className="adm-button adm-button--primary">Appliquer</button><button type="button" className="adm-button adm-button--light" onClick={() => { setDraft({}); setFilters({}); }}>Effacer</button></div>
                 </div>
             </form>
             <section className="adm-panel">
-                <div className="adm-panel-heading"><div><p className="adm-eyebrow">SUIVI DES VENTES</p><h2>{data?.pagination?.total || 0} commande(s)</h2></div></div>
+                <div className="adm-panel-heading"><div><p className="adm-eyebrow">SUIVI DES VENTES</p><h2>{data?.pagination?.total || 0} commande(s)</h2><small className="adm-panel-description">Commandes récentes et actions de suivi</small></div></div>
                 <OrderTable orders={orders} onStatusChange={changeStatus} onDelete={deleteOrder} />
                 {!orders.length && <p className="adm-empty">Aucune commande ne correspond à ces filtres.</p>}
                 {data?.pagination?.last_page > 1 && (
@@ -469,7 +608,7 @@ const blankProduct = {
     is_active: true,
 };
 
-function ProductsView({ data, mutate, search, setSearch }) {
+function ProductsView({ data, mutate, filters, setFilters }) {
     const [collections, setCollections] = useState([]);
     const [form, setForm] = useState(blankProduct);
     const [imageData, setImageData] = useState('');
@@ -524,7 +663,7 @@ function ProductsView({ data, mutate, search, setSearch }) {
             description: form.description || null,
             colors: String(form.colors || '').split(',').map((color) => color.trim()).filter(Boolean),
             is_active: Boolean(form.is_active),
-            ...(imageData ? { image_data: imageData } : {}),
+            ...(imageData ? { image: imageData } : {}),
         };
 
         try {
@@ -568,18 +707,23 @@ function ProductsView({ data, mutate, search, setSearch }) {
                 <button className="adm-button adm-button--primary" onClick={openCreate}>+ Ajouter un produit</button>
             </div>
             {modalError && !open && <p className="adm-alert adm-alert--error">{modalError}</p>}
-            <form className="adm-search" onSubmit={(event) => event.preventDefault()}>
-                <input aria-label="Rechercher un produit" placeholder="Rechercher un produit…" value={search} onChange={(event) => setSearch(event.target.value)} />
-            </form>
+            <div className="adm-product-toolbar">
+                <label className="adm-product-search"><span className="adm-product-search-label">Rechercher</span><span className="adm-product-search-icon" aria-hidden="true">⌕</span><input aria-label="Rechercher un produit" placeholder="Nom du produit…" value={filters.search} onChange={(event) => setFilters({ ...filters, search: event.target.value, page: 1 })} /></label>
+                <label>Collection<select value={filters.collection_id} onChange={(event) => setFilters({ ...filters, collection_id: event.target.value, page: 1 })}><option value="">Toutes les collections</option>{collections.map((collection) => <option key={collection.id} value={collection.id}>{collection.name}</option>)}</select></label>
+                <label>Visibilité<select value={filters.visibility} onChange={(event) => setFilters({ ...filters, visibility: event.target.value, page: 1 })}><option value="">Tous</option><option value="active">Actifs</option><option value="inactive">Masqués</option></select></label>
+                <label>Stock<select value={filters.stock} onChange={(event) => setFilters({ ...filters, stock: event.target.value, page: 1 })}><option value="">Tous les stocks</option><option value="available">En stock</option><option value="low">Stock faible (1–5)</option><option value="out">Épuisés</option></select></label>
+                <button className="adm-button adm-button--light" onClick={() => setFilters({ search: '', collection_id: '', visibility: '', stock: '', page: 1 })}>Effacer</button>
+            </div>
+            <div className="adm-product-summary"><span>{data?.pagination?.total || 0} produit(s)</span>{filters.search && <span>Recherche : « {filters.search} »</span>}</div>
             <div className="adm-table-wrap">
                 <table className="adm-table">
                     <thead><tr><th>Produit</th><th>Collection</th><th>Prix</th><th>Stock</th><th>Visibilité</th><th>Actions</th></tr></thead>
                     <tbody>{items.map((product) => (
                         <tr key={product.id}>
-                            <td><b>{product.name}</b><small>/{product.slug}</small></td>
+                            <td><div className="adm-product-cell"><img className="adm-product-thumb" src={adminImageSource(product.image_url)} alt={product.image_url ? `Photo de ${product.name}` : ''} onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = '/image/lizze/lizze_hair_straightener_macro.webp'; }} loading="lazy" decoding="async" /><span><b>{product.name}</b><small>/{product.slug}</small></span></div></td>
                             <td>{product.collection?.name || '—'}</td>
                             <td><b>{formatPrice(product.price)}</b>{product.original_price && <small className="adm-strike">{formatPrice(product.original_price)}</small>}</td>
-                            <td>{product.quantity}</td>
+                            <td><span className={`adm-stock-quantity${product.quantity === 0 ? ' is-empty' : product.quantity <= 5 ? ' is-low' : ''}`}>{product.quantity === 0 ? 'Épuisé' : `${product.quantity} unité${product.quantity > 1 ? 's' : ''}`}</span></td>
                             <td><span className={`adm-badge ${product.is_active ? 'adm-badge--active' : 'adm-badge--off'}`}>{product.is_active ? 'Actif' : 'Masqué'}</span></td>
                             <td className="adm-row-actions"><button className="adm-button adm-button--light adm-button--small" onClick={() => openEdit(product)}>Modifier</button><button className="adm-button adm-button--danger adm-button--small" onClick={() => deleteProduct(product)}>Supprimer</button></td>
                         </tr>
@@ -587,6 +731,7 @@ function ProductsView({ data, mutate, search, setSearch }) {
                 </table>
             </div>
             {!items.length && <p className="adm-empty">Aucun produit trouvé.</p>}
+            {(data?.pagination?.last_page || 1) > 1 && <div className="adm-pagination"><button className="adm-button adm-button--light" disabled={data.pagination.current_page <= 1} onClick={() => setFilters({ ...filters, page: data.pagination.current_page - 1 })}>Précédent</button><span>Page {data.pagination.current_page} / {data.pagination.last_page}</span><button className="adm-button adm-button--light" disabled={data.pagination.current_page >= data.pagination.last_page} onClick={() => setFilters({ ...filters, page: data.pagination.current_page + 1 })}>Suivant</button></div>}
             {open && (
                 <ProductModal
                     form={form}
@@ -606,6 +751,8 @@ function ProductsView({ data, mutate, search, setSearch }) {
 }
 
 function ProductModal({ form, setForm, imageData, chooseImage, collections, editing, saving, error, close, submit }) {
+    const previewImage = imageData || form.image_url;
+
     return (
         <div className="adm-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) close(); }}>
             <section className="adm-modal" role="dialog" aria-modal="true" aria-labelledby="product-modal-title">
@@ -618,7 +765,7 @@ function ProductModal({ form, setForm, imageData, chooseImage, collections, edit
                         <label>Prix (DH)<input type="number" min="0" step="0.01" value={form.price ?? ''} onChange={(event) => setForm({ ...form, price: event.target.value })} required /></label>
                         <label>Prix original (DH)<input type="number" min="0" step="0.01" value={form.original_price ?? ''} onChange={(event) => setForm({ ...form, original_price: event.target.value })} /></label>
                         <label>Quantité en stock<input type="number" min="0" step="1" value={form.quantity ?? 0} onChange={(event) => setForm({ ...form, quantity: event.target.value })} required /></label>
-                        <label>Image<input type="file" accept="image/*" onChange={chooseImage} />{imageData && <small>Nouvelle image prête à enregistrer.</small>}</label>
+                        <label>Image<input type="file" accept="image/*" onChange={chooseImage} />{previewImage && <span className="adm-upload-preview"><img src={previewImage.startsWith('data:') ? previewImage : adminImageSource(previewImage)} alt="Aperçu du produit" /><small>{imageData ? 'Nouvelle image prête à enregistrer.' : 'Image actuelle'}</small></span>}</label>
                     </div>
                     <label>Description<textarea rows="3" value={form.description || ''} onChange={(event) => setForm({ ...form, description: event.target.value })} /></label>
                     <label>Couleurs disponibles<input placeholder="Noir|#000000, Blanc|#FFFFFF" value={form.colors || ''} onChange={(event) => setForm({ ...form, colors: event.target.value })} /><small>Séparez les couleurs par des virgules. Format : nom|code hexadécimal.</small></label>
@@ -641,7 +788,7 @@ function CollectionsView({ data, mutate }) {
     async function edit(collection) {
         try {
             const result = await request(`/collections/${collection.id}`);
-            setForm({ name: result.data.name, description: result.data.description || '' });
+            setForm({ name: result.data.name, description: result.data.description || '', image_url: result.data.image_url || '' });
             setEditingId(collection.id);
             setImageData('');
             setError('');
@@ -652,7 +799,7 @@ function CollectionsView({ data, mutate }) {
     }
 
     function create() {
-        setForm({ name: '', description: '' });
+        setForm({ name: '', description: '', image_url: '' });
         setEditingId(null);
         setImageData('');
         setError('');
@@ -665,8 +812,9 @@ function CollectionsView({ data, mutate }) {
         setError('');
         try {
             await mutate(`/collections${editingId ? `/${editingId}` : ''}`, editingId ? 'PUT' : 'POST', {
-                ...form,
-                ...(imageData ? { image_data: imageData } : {}),
+                name: form.name,
+                description: form.description || null,
+                ...(imageData ? { image: imageData } : {}),
             });
             setOpen(false);
         } catch (saveError) {
@@ -707,7 +855,11 @@ function CollectionsView({ data, mutate }) {
             <div className="adm-card-grid">
                 {(data?.items || []).map((collection) => (
                     <article className="adm-collection-card" key={collection.id}>
-                        <div className="adm-collection-monogram">{collection.name?.slice(0, 1)?.toUpperCase() || 'C'}</div>
+                        <div className="adm-collection-cover">
+                            {collection.image_url
+                                ? <img src={adminImageSource(collection.image_url)} alt={`Collection ${collection.name}`} loading="lazy" decoding="async" onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = '/image/lizze/lizze_hair_straightener_macro.webp'; }} />
+                                : <span className="adm-collection-monogram">{collection.name?.slice(0, 1)?.toUpperCase() || 'C'}</span>}
+                        </div>
                         <h3>{collection.name}</h3>
                         <p>{collection.products_count} produit(s)</p>
                         <div className="adm-row-actions"><button className="adm-button adm-button--light adm-button--small" onClick={() => edit(collection)}>Modifier</button><button className="adm-button adm-button--danger adm-button--small" onClick={() => deleteCollection(collection)}>Supprimer</button></div>
@@ -723,7 +875,7 @@ function CollectionsView({ data, mutate }) {
                         <form className="adm-form" onSubmit={save}>
                             <label>Nom<input value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} required /></label>
                             <label>Description<textarea rows="4" value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></label>
-                            <label>Image<input type="file" accept="image/*" onChange={chooseImage} /></label>
+                            <label>Image<input type="file" accept="image/*" onChange={chooseImage} />{(imageData || form.image_url) && <span className="adm-upload-preview"><img src={imageData || adminImageSource(form.image_url)} alt="Aperçu de la collection" onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = '/image/lizze/lizze_hair_straightener_macro.webp'; }} /><small>{imageData ? 'Nouvelle image prête à enregistrer.' : 'Image actuelle'}</small></span>}</label>
                             <div className="adm-modal-actions"><button type="button" className="adm-button adm-button--light" onClick={() => setOpen(false)}>Annuler</button><button className="adm-button adm-button--primary" disabled={saving}>{saving ? 'Enregistrement…' : 'Enregistrer'}</button></div>
                         </form>
                     </section>
@@ -739,10 +891,76 @@ function BannersView({ data, mutate }) {
     const [error, setError] = useState('');
     const [saving, setSaving] = useState(false);
     const [banners, setBanners] = useState([]);
+    const [socialLinks, setSocialLinks] = useState({ instagram_url: '', facebook_url: '', tiktok_url: '' });
+    const [tickerText, setTickerText] = useState({ top_ticker_text: 'BLACK FRIDAY ✦ 40% OFF ✦ SHOP NOW', bottom_ticker_text: 'LIVRAISON PARTOUT AU MAROC ✦ BLACK FRIDAY ✦ PRODUITS 100% ORIGINAUX' });
+    const [socialLoading, setSocialLoading] = useState(true);
+    const [socialSaving, setSocialSaving] = useState(false);
+    const [socialError, setSocialError] = useState('');
+    const [socialSaved, setSocialSaved] = useState(false);
+    const [tickerSaving, setTickerSaving] = useState(false);
+    const [tickerError, setTickerError] = useState('');
+    const [tickerSaved, setTickerSaved] = useState(false);
 
     useEffect(() => {
         setBanners(data || []);
     }, [data]);
+
+    useEffect(() => {
+        let active = true;
+        request('/social-links')
+            .then((result) => {
+                if (active) {
+                    setSocialLinks(result.data || {});
+                    setTickerText({
+                        top_ticker_text: result.data?.top_ticker_text || 'BLACK FRIDAY ✦ 40% OFF ✦ SHOP NOW',
+                        bottom_ticker_text: result.data?.bottom_ticker_text || 'LIVRAISON PARTOUT AU MAROC ✦ BLACK FRIDAY ✦ PRODUITS 100% ORIGINAUX',
+                    });
+                }
+            })
+            .catch((loadError) => {
+                if (active) setSocialError(loadError.message);
+            })
+            .finally(() => {
+                if (active) setSocialLoading(false);
+            });
+
+        return () => { active = false; };
+    }, []);
+
+    async function saveSocialLinks(event) {
+        event.preventDefault();
+        setSocialSaving(true);
+        setSocialError('');
+        setSocialSaved(false);
+        try {
+            const result = await mutate('/social-links', 'PUT', socialLinks);
+            setSocialLinks(result.data);
+            setSocialSaved(true);
+        } catch (saveError) {
+            setSocialError(saveError.message);
+        } finally {
+            setSocialSaving(false);
+        }
+    }
+
+    async function saveTickerText(event) {
+        event.preventDefault();
+        setTickerSaving(true);
+        setTickerError('');
+        setTickerSaved(false);
+        try {
+            const result = await mutate('/social-links', 'PUT', tickerText);
+            setTickerText({
+                top_ticker_text: result.data.top_ticker_text,
+                bottom_ticker_text: result.data.bottom_ticker_text,
+            });
+            setTickerSaved(true);
+        } catch (saveError) {
+            setTickerError(saveError.message);
+        } finally {
+            setTickerSaving(false);
+        }
+    }
 
     async function addBanners(event) {
         event.preventDefault();
@@ -791,6 +1009,25 @@ function BannersView({ data, mutate }) {
 
     return (
         <section className="adm-stack">
+            <form className="adm-panel adm-form" onSubmit={saveSocialLinks}>
+                <div className="adm-panel-heading"><div><p className="adm-eyebrow">LIENS DU PIED DE PAGE</p><h2>Réseaux sociaux</h2><small className="adm-panel-description">Ces profils seront affichés dans le pied de page de la boutique.</small></div></div>
+                {socialError && <p className="adm-alert adm-alert--error" role="alert">{socialError}</p>}
+                <div className="adm-form-grid">
+                    <label>Instagram<input type="url" inputMode="url" placeholder="https://www.instagram.com/votre-profil" value={socialLinks.instagram_url || ''} onChange={(event) => { setSocialLinks({ ...socialLinks, instagram_url: event.target.value }); setSocialSaved(false); }} /></label>
+                    <label>Facebook<input type="url" inputMode="url" placeholder="https://www.facebook.com/votre-page" value={socialLinks.facebook_url || ''} onChange={(event) => { setSocialLinks({ ...socialLinks, facebook_url: event.target.value }); setSocialSaved(false); }} /></label>
+                    <label>TikTok<input type="url" inputMode="url" placeholder="https://www.tiktok.com/@votre-profil" value={socialLinks.tiktok_url || ''} onChange={(event) => { setSocialLinks({ ...socialLinks, tiktok_url: event.target.value }); setSocialSaved(false); }} /></label>
+                </div>
+                <div className="adm-panel-footer"><span role="status">{socialSaved ? 'Liens enregistrés et boutique actualisée.' : socialLoading ? 'Chargement des liens…' : 'Formats acceptés : URL HTTPS.'}</span><button className="adm-button adm-button--primary" disabled={socialSaving || socialLoading}>{socialSaving ? 'Enregistrement…' : 'Enregistrer les liens'}</button></div>
+            </form>
+            <form className="adm-panel adm-form" onSubmit={saveTickerText}>
+                <div className="adm-panel-heading"><div><p className="adm-eyebrow">TEXTES DÉFILANTS</p><h2>Bandeaux promotionnels</h2><small className="adm-panel-description">Personnalisez chaque ligne indépendamment. Séparez les messages avec ✦.</small></div></div>
+                {tickerError && <p className="adm-alert adm-alert--error" role="alert">{tickerError}</p>}
+                <div className="adm-form-grid">
+                    <label>Ligne supérieure<input maxLength="300" value={tickerText.top_ticker_text} placeholder="BLACK FRIDAY ✦ 20% DE REMISE ✦ ACHETEZ MAINTENANT" onChange={(event) => { setTickerText({ ...tickerText, top_ticker_text: event.target.value }); setTickerSaved(false); }} /></label>
+                    <label>Ligne sous la bannière<input maxLength="300" value={tickerText.bottom_ticker_text} placeholder="LIVRAISON PARTOUT AU MAROC ✦ PRODUITS ORIGINAUX" onChange={(event) => { setTickerText({ ...tickerText, bottom_ticker_text: event.target.value }); setTickerSaved(false); }} /></label>
+                </div>
+                <div className="adm-panel-footer"><span role="status">{tickerSaved ? 'Textes enregistrés et boutique actualisée.' : socialLoading ? 'Chargement des textes…' : 'Maximum 300 caractères par ligne.'}</span><button className="adm-button adm-button--primary" disabled={tickerSaving || socialLoading}>{tickerSaving ? 'Enregistrement…' : 'Enregistrer les bandeaux'}</button></div>
+            </form>
             <form className="adm-panel adm-form" onSubmit={addBanners}>
                 <div className="adm-panel-heading"><div><p className="adm-eyebrow">VISUELS DE LA PAGE D’ACCUEIL</p><h2>Ajouter au carrousel</h2></div></div>
                 {error && <p className="adm-alert adm-alert--error">{error}</p>}
@@ -816,7 +1053,7 @@ function BannersView({ data, mutate }) {
                     {banners.map((banner) => (
                         <article className="adm-banner-card" key={banner.id}>
                             <div className="adm-banner-preview">
-                                {banner.image_data?.startsWith('data:video/') ? <video src={banner.image_data} controls /> : <img src={banner.image_data} alt={banner.title || 'Bannière'} />}
+                                {banner.image_url?.includes('/video/upload/') ? <video src={banner.image_url} controls /> : <img src={banner.image_url} alt={banner.title || 'Bannière'} />}
                             </div>
                             <div className="adm-banner-content">
                                 <label>Titre<input value={banner.title || ''} onChange={(event) => setBanners((items) => items.map((item) => item.id === banner.id ? { ...item, title: event.target.value } : item))} onBlur={(event) => updateBanner({ ...banner, title: event.target.value }, { title: event.target.value || null })} /></label>

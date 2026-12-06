@@ -8,7 +8,9 @@ use App\Models\OrderItem;
 use App\Models\Product;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class AdminApiTest extends TestCase
@@ -49,6 +51,15 @@ class AdminApiTest extends TestCase
         $this->getJson('/api/admin/dashboard')
             ->assertOk()
             ->assertJsonPath('data.stats.orders_total', 0);
+    }
+
+    public function test_admin_role_can_use_the_configured_email_when_the_schema_has_no_role_column(): void
+    {
+        Config::set('admin.email', 'admin@example.test');
+        $user = User::make(['email' => 'admin@example.test']);
+
+        $this->assertTrue($user->isAdmin());
+        $this->assertFalse(User::make(['email' => 'customer@example.test'])->isAdmin());
     }
 
     public function test_non_admin_credentials_are_rejected(): void
@@ -139,8 +150,93 @@ class AdminApiTest extends TestCase
         $this->assertDatabaseHas('products', ['slug' => 'huile-mahta']);
     }
 
+    public function test_admin_uploads_collection_and_product_images_to_cloudinary_and_stores_only_urls(): void
+    {
+        Config::set('services.cloudinary', [
+            'cloud_name' => 'test-cloud',
+            'api_key' => 'test-key',
+            'api_secret' => 'test-secret',
+        ]);
+        Http::fake([
+            'api.cloudinary.com/*' => Http::sequence()
+                ->push(['secure_url' => 'https://res.cloudinary.com/test-cloud/image/upload/collection.webp'], 200)
+                ->push(['secure_url' => 'https://res.cloudinary.com/test-cloud/image/upload/product.webp'], 200),
+        ]);
+
+        $admin = User::factory()->create(['is_admin' => true]);
+        $this->actingAs($admin);
+
+        $collection = $this->postJson('/api/admin/collections', [
+            'name' => 'Collection image',
+            'image' => 'data:image/png;base64,ZmFrZQ==',
+        ])->assertCreated()
+            ->assertJsonPath('data.image_url', 'https://res.cloudinary.com/test-cloud/image/upload/collection.webp')
+            ->json('data');
+
+        $productUrl = 'https://res.cloudinary.com/test-cloud/image/upload/product.webp';
+        $this->postJson('/api/admin/products', [
+            'name' => 'Product image',
+            'collection_id' => $collection['id'],
+            'price' => 120,
+            'original_price' => null,
+            'quantity' => 5,
+            'description' => '',
+            'colors' => [],
+            'is_active' => true,
+            'image' => 'data:image/png;base64,cHJvZHVjdA==',
+        ])->assertCreated()
+            ->assertJsonPath('data.image_url', $productUrl);
+
+        $this->assertDatabaseHas('collections', [
+            'id' => $collection['id'],
+            'image_url' => 'https://res.cloudinary.com/test-cloud/image/upload/collection.webp',
+        ]);
+        $this->assertDatabaseHas('products', ['image_url' => $productUrl]);
+        Http::assertSentCount(2);
+    }
+
+    public function test_failed_cloudinary_upload_does_not_create_a_product(): void
+    {
+        Config::set('services.cloudinary', [
+            'cloud_name' => 'test-cloud',
+            'api_key' => 'test-key',
+            'api_secret' => 'test-secret',
+        ]);
+        Http::fake(['api.cloudinary.com/*' => Http::response(['error' => ['message' => 'Unauthorized']], 401)]);
+
+        $collection = ProductCollection::query()->create([
+            'name' => 'Soins',
+            'slug' => 'soins',
+        ]);
+
+        $this->actingAs(User::factory()->create(['is_admin' => true]))
+            ->postJson('/api/admin/products', [
+                'name' => 'Huile Mahta',
+                'collection_id' => $collection->id,
+                'price' => 129,
+                'quantity' => 1,
+                'is_active' => true,
+                'image' => 'data:image/png;base64,ZmFrZQ==',
+            ])
+            ->assertStatus(502)
+            ->assertJsonPath('message', 'Cloudinary a refusé le média. Vérifiez sa configuration et son format.');
+
+        $this->assertDatabaseMissing('products', ['slug' => 'huile-mahta']);
+    }
+
     public function test_admin_can_create_and_update_banners(): void
     {
+        Config::set('services.cloudinary', [
+            'cloud_name' => 'test-cloud',
+            'api_key' => 'test-key',
+            'api_secret' => 'test-secret',
+        ]);
+        Http::fake([
+            'api.cloudinary.com/*' => Http::sequence()
+                ->push(['secure_url' => 'https://res.cloudinary.com/test-cloud/image/upload/banner-1.webp'], 200)
+                ->push(['secure_url' => 'https://res.cloudinary.com/test-cloud/image/upload/banner-2.webp'], 200),
+        ]);
+
         $admin = User::factory()->create(['is_admin' => true]);
         $response = $this->actingAs($admin)->postJson('/api/admin/banners', [
             'title' => 'Accueil',
@@ -152,7 +248,13 @@ class AdminApiTest extends TestCase
 
         $bannerId = $response->json('data.0.id');
         $response->assertJsonPath('data.0.sort_order', 1)
-            ->assertJsonPath('data.1.sort_order', 2);
+            ->assertJsonPath('data.1.sort_order', 2)
+            ->assertJsonPath('data.0.image_url', 'https://res.cloudinary.com/test-cloud/image/upload/banner-1.webp')
+            ->assertJsonPath('data.1.image_url', 'https://res.cloudinary.com/test-cloud/image/upload/banner-2.webp');
+        $this->assertDatabaseHas('banners', [
+            'id' => $bannerId,
+            'image_url' => 'https://res.cloudinary.com/test-cloud/image/upload/banner-1.webp',
+        ]);
 
         $this->patchJson("/api/admin/banners/{$bannerId}", [
             'title' => 'Accueil principal',

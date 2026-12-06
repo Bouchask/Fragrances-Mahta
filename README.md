@@ -24,16 +24,22 @@ composer install
 cp .env.example .env
 php artisan key:generate
 php artisan migrate
-php artisan serve --host 127.0.0.1 --port 8001
+php artisan serve --host 127.0.0.1 --port 8000
 ```
 
-Configure the backend database with `DB_CONNECTION=pgsql` and `DB_URL` in `backend/.env` to use Neon. Keep that file private; it is ignored by Git. SQLite remains the backend's default for a fresh local setup.
+Vite proxies `/api` to `http://127.0.0.1:8000`, Laravel's default local port. If Laravel runs on another port, set `VITE_API_PROXY_TARGET` in the root `.env` (for example, `VITE_API_PROXY_TARGET=http://127.0.0.1:8001`) and restart Vite.
 
-Open the React storefront at `http://127.0.0.1:5173`. Check the API at `http://127.0.0.1:8001/api/storefront`.
+The example environment uses an isolated SQLite database. To connect the backend to Neon, set `DB_CONNECTION=pgsql`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`, `DB_SSLMODE=require`, and `DB_CHANNEL_BINDING=require` in the private `backend/.env`. Never commit that file.
+
+The existing Neon database already has the `image_url` columns and application tables. Do not run `php artisan migrate` against it unless you have reviewed and explicitly approved every pending migration; the current Neon migration history includes a pending admin-role migration. Run migrations only against a fresh or disposable local database.
+
+Configure `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET` in the same private `backend/.env`. Admin image uploads are sent to Cloudinary and only the returned HTTPS URL is stored in PostgreSQL.
+
+Open the React storefront at `http://127.0.0.1:5173`. Check the API at `http://127.0.0.1:8000/api/storefront`.
 
 ## Administration
 
-The React admin panel is available at `http://127.0.0.1:5173/login`. It uses Laravel's database-backed session and CSRF protection; only users marked as administrators can sign in.
+The React admin panel is available at `http://127.0.0.1:5173/login`. It uses Laravel's session and CSRF protection. The API honors the `is_admin` column where it exists; on the current Neon schema, which has no such column, the configured `ADMIN_EMAIL` identifies the admin account.
 
 Set `ADMIN_NAME`, `ADMIN_EMAIL`, and an `ADMIN_PASSWORD` of at least 12 characters in the private `backend/.env`, then create the admin account after migrating:
 
@@ -70,6 +76,7 @@ Set these Production environment variables in the Vercel project settings:
 - `APP_NAME=Mahta Shop` — the backend application label. Update this value if it is already set differently in Vercel.
 - `DB_CONNECTION=pgsql` — the Laravel driver name; never put the connection URL in this variable.
 - `DB_URL` — a newly rotated PostgreSQL connection URL. Do not reuse a database password that has been exposed in chat or source control.
+- `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET` — credentials for the existing Cloudinary account.
 - `APP_URL` — the deployed site URL.
 
 The container uses a PostgreSQL-backed Laravel session store and secure session cookies. The frontend calls the API at the same origin (`/api`), so no Vite API URL or cross-origin setting is needed. Keep secrets in Vercel's Environment Variables settings; never put them in `vercel.json`, Docker images, or Git.

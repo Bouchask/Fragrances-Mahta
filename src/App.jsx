@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 const apiBase = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/$/, '');
 const fallbackImage = '/image/lizze/luxury_hair_straightener_advertisement.webp';
@@ -9,6 +9,36 @@ const productSlug = pathname.startsWith('/product/')
 const isHome = pathname === '/';
 const isCatalogue = pathname === '/catalogue';
 const isContact = pathname === '/contact';
+const storefrontCacheKey = 'mahta_storefront_cache_v1';
+const storefrontUpdateKey = 'mahta_storefront_updated_at';
+
+function persistStorefront(data) {
+    try {
+        sessionStorage.setItem(storefrontCacheKey, JSON.stringify({ data, savedAt: Date.now() }));
+    } catch (error) {
+        console.warn('Les données de la boutique ne peuvent pas être mises en cache.', error);
+    }
+}
+
+function readStorefrontCache() {
+    try {
+        const cached = JSON.parse(sessionStorage.getItem(storefrontCacheKey) || 'null');
+        const data = cached?.data;
+
+        if (
+            data
+            && Array.isArray(data.products)
+            && Array.isArray(data.collections)
+            && Array.isArray(data.banners)
+        ) {
+            return data;
+        }
+    } catch (error) {
+        console.warn('Le cache de la boutique ne peut pas être lu.', error);
+    }
+
+    return null;
+}
 
 async function request(path, options = {}) {
     const response = await fetch(`${apiBase}${path}`, {
@@ -22,9 +52,10 @@ async function request(path, options = {}) {
 
     let payload;
     try {
-        payload = await response.json();
+        const responseText = await response.text();
+        payload = responseText ? JSON.parse(responseText) : {};
     } catch {
-        throw new Error('Le backend a renvoyé une réponse invalide.');
+        throw new Error(`Le serveur API a renvoyé une réponse non JSON (HTTP ${response.status}). Vérifiez que Laravel tourne sur le port configuré dans vite.config.js.`);
     }
 
     if (!response.ok) {
@@ -51,10 +82,17 @@ function readCart() {
     }
 }
 
-function imageSource(value) {
+function imageSource(value, width = 900) {
     if (!value) return fallbackImage;
+    if (/^https:\/\/res\.cloudinary\.com\/[^/]+\/image\/upload\//i.test(value)) {
+        return value.replace('/image/upload/', `/image/upload/f_auto,q_auto,w_${width}/`);
+    }
     if (/^(https?:|data:|\/)/i.test(value)) return value;
     return `/${value.replace(/^\/+/, '')}`;
+}
+
+function isVideoUrl(value) {
+    return typeof value === 'string' && /\/video\/upload\//.test(value);
 }
 
 function colorParts(value) {
@@ -106,10 +144,11 @@ function Icon({ name, size = 22 }) {
 
 function App() {
     const params = new URLSearchParams(window.location.search);
-    const [store, setStore] = useState({ banners: [], collections: [], products: [] });
-    const [loading, setLoading] = useState(true);
+    const [cachedStore] = useState(readStorefrontCache);
+    const [store, setStore] = useState(() => cachedStore || { banners: [], collections: [], products: [] });
+    const [loading, setLoading] = useState(() => !cachedStore);
     const [loadError, setLoadError] = useState('');
-    const [detailProduct, setDetailProduct] = useState(null);
+    const [detailProduct, setDetailProduct] = useState(() => cachedStore?.products?.find((product) => product.slug === productSlug) || null);
     const [detailError, setDetailError] = useState('');
     const [search, setSearch] = useState(params.get('q') || '');
     const [collection, setCollection] = useState(params.get('collection') || '');
@@ -124,25 +163,75 @@ function App() {
     const [checkoutError, setCheckoutError] = useState('');
     const [order, setOrder] = useState(null);
     const [slide, setSlide] = useState(0);
+    const [featuredPage, setFeaturedPage] = useState(0);
+    const [featuredPerPage, setFeaturedPerPage] = useState(3);
+    const [featuredPaused, setFeaturedPaused] = useState(false);
+    const featuredTouchStartX = useRef(null);
     const [productQuantity, setProductQuantity] = useState(1);
     const [selectedColor, setSelectedColor] = useState('');
+    const [shareFeedback, setShareFeedback] = useState('');
 
     useEffect(() => {
         let active = true;
+        let inFlight = null;
+        let refreshQueued = false;
 
-        request('/storefront')
-            .then(({ data }) => {
-                if (active) setStore(data);
-            })
-            .catch((error) => {
-                if (active) setLoadError(error.message);
-            })
-            .finally(() => {
-                if (active) setLoading(false);
-            });
+        function refreshStorefront(force = false) {
+            if (!active || document.visibilityState === 'hidden') return inFlight;
+            if (inFlight) {
+                if (force) refreshQueued = true;
+                return inFlight;
+            }
+
+            inFlight = request('/storefront', { cache: 'no-store' })
+                .then(({ data }) => {
+                    if (active) {
+                        setStore(data);
+                        setLoadError('');
+                        persistStorefront(data);
+                    }
+                })
+                .catch((error) => {
+                    if (active) setLoadError(error.message);
+                })
+                .finally(() => {
+                    if (active) setLoading(false);
+                    inFlight = null;
+                    if (active && refreshQueued) {
+                        refreshQueued = false;
+                        refreshStorefront();
+                    }
+                });
+
+            return inFlight;
+        }
+
+        function onVisibilityChange() {
+            if (document.visibilityState === 'visible') refreshStorefront();
+        }
+
+        function onStorage(event) {
+            if (event.key === storefrontUpdateKey) refreshStorefront(true);
+        }
+
+        // Product pages can render from the storefront cache immediately. Let the
+        // focused product request finish first, then refresh secondary store data.
+        const storefrontRefreshTimer = productSlug
+            ? window.setTimeout(() => refreshStorefront(), 1200)
+            : null;
+        if (!productSlug) refreshStorefront();
+        window.addEventListener('focus', refreshStorefront);
+        window.addEventListener('pageshow', refreshStorefront);
+        window.addEventListener('storage', onStorage);
+        document.addEventListener('visibilitychange', onVisibilityChange);
 
         return () => {
             active = false;
+            if (storefrontRefreshTimer) window.clearTimeout(storefrontRefreshTimer);
+            window.removeEventListener('focus', refreshStorefront);
+            window.removeEventListener('pageshow', refreshStorefront);
+            window.removeEventListener('storage', onStorage);
+            document.removeEventListener('visibilitychange', onVisibilityChange);
         };
     }, []);
 
@@ -150,7 +239,8 @@ function App() {
         if (!productSlug) return undefined;
         let active = true;
 
-        request(`/products/${encodeURIComponent(productSlug)}`)
+        function loadProduct() {
+            return request(`/products/${encodeURIComponent(productSlug)}`, { cache: 'no-store' })
             .then(({ data }) => {
                 if (active) {
                     setDetailProduct(data);
@@ -160,9 +250,22 @@ function App() {
             .catch((error) => {
                 if (active) setDetailError(error.message);
             });
+        }
+
+        function refreshProduct() {
+            if (document.visibilityState === 'visible') loadProduct();
+        }
+
+        loadProduct();
+        window.addEventListener('focus', refreshProduct);
+        window.addEventListener('storage', refreshProduct);
+        document.addEventListener('visibilitychange', refreshProduct);
 
         return () => {
             active = false;
+            window.removeEventListener('focus', refreshProduct);
+            window.removeEventListener('storage', refreshProduct);
+            document.removeEventListener('visibilitychange', refreshProduct);
         };
     }, []);
 
@@ -192,6 +295,16 @@ function App() {
 
         return () => window.clearInterval(interval);
     }, [store.banners.length]);
+
+    useEffect(() => {
+        function updateFeaturedPageSize() {
+            setFeaturedPerPage(window.innerWidth <= 520 ? 1 : window.innerWidth <= 900 ? 2 : 3);
+        }
+
+        updateFeaturedPageSize();
+        window.addEventListener('resize', updateFeaturedPageSize);
+        return () => window.removeEventListener('resize', updateFeaturedPageSize);
+    }, []);
 
     useEffect(() => {
         document.title = detailProduct && productSlug
@@ -229,6 +342,14 @@ function App() {
     })).filter((line) => line.product), [cart, store.products]);
     const cartCount = cartItems.reduce((total, item) => total + item.quantity, 0);
     const cartTotal = cartItems.reduce((total, item) => total + Number(item.product.price) * item.quantity, 0);
+    const featuredPages = useMemo(() => {
+        const pages = [];
+        for (let index = 0; index < store.products.length; index += featuredPerPage) {
+            pages.push(store.products.slice(index, index + featuredPerPage));
+        }
+        return pages;
+    }, [featuredPerPage, store.products]);
+    const featuredPageCount = featuredPages.length;
     const currentCollection = store.collections.find((item) => item.slug === collection || String(item.id) === collection);
     const relatedProducts = detailProduct
         ? store.products.filter((item) => item.id !== detailProduct.id)
@@ -252,6 +373,23 @@ function App() {
             }];
         });
         setCartOpen(true);
+    }
+
+    async function shareProduct() {
+        try {
+            if (navigator.share) {
+                await navigator.share({ title: detailProduct?.name || 'Mahta Shop', url: window.location.href });
+                setShareFeedback('Lien partagé.');
+            } else if (navigator.clipboard?.writeText) {
+                await navigator.clipboard.writeText(window.location.href);
+                setShareFeedback('Lien copié.');
+            } else {
+                window.prompt('Copiez le lien du produit :', window.location.href);
+                setShareFeedback('');
+            }
+        } catch (error) {
+            if (error.name !== 'AbortError') setShareFeedback('Impossible de partager ce lien.');
+        }
     }
 
     function changeQuantity(productId, color, change) {
@@ -317,8 +455,28 @@ function App() {
     const selectedBanner = store.banners[slide];
     const overlayOpen = cartOpen || mobileNavOpen;
 
+    useEffect(() => {
+        setFeaturedPage((current) => Math.min(current, Math.max(0, featuredPageCount - 1)));
+    }, [featuredPageCount]);
+
+    useEffect(() => {
+        if (featuredPaused || featuredPageCount < 2) return undefined;
+        const interval = window.setInterval(() => {
+            setFeaturedPage((current) => (current + 1) % featuredPageCount);
+        }, 5500);
+        return () => window.clearInterval(interval);
+    }, [featuredPageCount, featuredPaused]);
+
+    function changeFeaturedPage(amount) {
+        setFeaturedPage((current) => (current + amount + featuredPageCount) % featuredPageCount);
+    }
+
+    const activeNav = isHome ? 'home' : isCatalogue || productSlug ? 'catalogue' : isContact ? 'contact' : '';
+    const navLink = (key) => ({ className: activeNav === key ? 'is-active' : undefined, ...(activeNav === key ? { 'aria-current': 'page' } : {}) });
+
     return (
         <>
+            <AnnouncementTicker variant="sale" text={store.announcement_lines?.top} />
             <header className="header">
                 <div className="header__container">
                     <div className="header__icon-left">
@@ -348,9 +506,9 @@ function App() {
                 </div>
                 <nav className="header__nav">
                     <ul>
-                        <li><a href="/">Accueil</a></li>
-                        <li><a href="/catalogue">Catalogue</a></li>
-                        <li><a href="/contact">Contact</a></li>
+                        <li><a href="/" {...navLink('home')}>Accueil</a></li>
+                        <li><a href="/catalogue" {...navLink('catalogue')}>Catalogue</a></li>
+                        <li><a href="/contact" {...navLink('contact')}>Contact</a></li>
                     </ul>
                 </nav>
             </header>
@@ -361,9 +519,9 @@ function App() {
                         <section className="hero-carousel-container" aria-label="Bannières">
                             {store.banners.map((banner, index) => (
                                 <div className={`hero-carousel-slide ${index === slide ? 'active' : ''}`} key={banner.id}>
-                                    {banner.image_data?.startsWith('data:video')
-                                        ? <video src={banner.image_data} className="hero-banner__image" autoPlay loop muted playsInline />
-                                        : <img src={imageSource(banner.image_data)} alt={banner.title || 'Mahta Shop'} className="hero-banner__image" />}
+                                    {isVideoUrl(banner.image_url)
+                                        ? <video src={banner.image_url} className="hero-banner__image" autoPlay={index === slide} preload={index === slide ? 'auto' : 'none'} loop muted playsInline />
+                                        : <img src={imageSource(banner.image_url, 1800)} alt={banner.title || 'Mahta Shop'} className="hero-banner__image" loading={index === slide ? 'eager' : 'lazy'} fetchPriority={index === slide ? 'high' : 'auto'} onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = '/image/accuel.webp'; }} />}
                                 </div>
                             ))}
                             <button className="hero-carousel-btn hero-carousel-btn--prev" onClick={() => setSlide((slide - 1 + store.banners.length) % store.banners.length)} aria-label="Précédent">
@@ -385,33 +543,83 @@ function App() {
                         </section>
                     ) : (
                         <section className="hero-banner">
-                            {selectedBanner?.image_data?.startsWith('data:video')
-                                ? <video src={selectedBanner.image_data} className="hero-banner__image" autoPlay loop muted playsInline />
-                                : <img src={imageSource(selectedBanner?.image_data || '/image/accuel.webp')} alt={selectedBanner?.title || 'Mahta Shop'} className="hero-banner__image" />}
+                            {isVideoUrl(selectedBanner?.image_url)
+                                ? <video src={selectedBanner.image_url} className="hero-banner__image" autoPlay loop muted playsInline />
+                                : <img src={imageSource(selectedBanner?.image_url || '/image/accuel.webp', 1800)} alt={selectedBanner?.title || 'Mahta Shop'} className="hero-banner__image" fetchPriority="high" onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = '/image/accuel.webp'; }} />}
                         </section>
                     )}
 
+                    <AnnouncementTicker variant="shipping" text={store.announcement_lines?.bottom} />
+
                     <section className="collections-section">
                         <h1 className="section-heading">Collections</h1>
-                        {loading && <p className="store-message">Chargement des collections…</p>}
+                        {loading && !store.collections.length && <p className="store-message store-loading"><span className="store-loading__spinner" />Chargement des collections…</p>}
                         {loadError && <p className="store-message store-error">Connexion au backend impossible : {loadError}</p>}
                         <div className="product-grid">
-                            {store.collections.map((item) => (
-                                <article className="collection-card" key={item.id}>
-                                    <a href={`/catalogue?collection=${encodeURIComponent(item.slug)}`} className="collection-card__link">
-                                        <div className="collection-card__image-wrapper">
-                                            <img src={imageSource(item.image_data || '/image/lizze/lizze_hair_straightener_macro.webp')} alt={item.name} />
-                                            {item.description && <span className="collection-badge">{item.description.slice(0, 20)}</span>}
-                                        </div>
-                                        <h3 className="collection-card__title">{item.name} →</h3>
-                                    </a>
-                                </article>
-                            ))}
+                            {loading && !store.collections.length && <StoreSkeleton count={4} />}
+                            {store.collections.map((item, index) => <CollectionCard key={item.id} item={item} index={index} />)}
                         </div>
                         {!loading && !loadError && store.collections.length === 0 && (
                             <p className="store-message">Aucune collection disponible pour le moment.</p>
                         )}
                     </section>
+                    {store.products.length > 0 && (
+                        <section className="home-featured-products">
+                            <div className="home-featured-products__inner">
+                                <p className="home-featured-products__eyebrow">SÉLECTION MAHTA</p>
+                                <h2 className="home-featured-products__title">Nos essentiels beauté</h2>
+                                <div
+                                    className="home-featured-products__carousel"
+                                    onMouseEnter={() => setFeaturedPaused(true)}
+                                    onMouseLeave={() => setFeaturedPaused(false)}
+                                    onFocusCapture={() => setFeaturedPaused(true)}
+                                    onTouchStart={(event) => {
+                                        featuredTouchStartX.current = event.touches[0]?.clientX ?? null;
+                                        setFeaturedPaused(true);
+                                    }}
+                                    onTouchEnd={(event) => {
+                                        const startX = featuredTouchStartX.current;
+                                        const distance = startX === null ? 0 : event.changedTouches[0].clientX - startX;
+                                        if (Math.abs(distance) > 48) changeFeaturedPage(distance > 0 ? -1 : 1);
+                                        featuredTouchStartX.current = null;
+                                        setFeaturedPaused(false);
+                                    }}
+                                    onTouchCancel={() => {
+                                        featuredTouchStartX.current = null;
+                                        setFeaturedPaused(false);
+                                    }}
+                                    onBlurCapture={(event) => {
+                                        if (!event.currentTarget.contains(event.relatedTarget)) setFeaturedPaused(false);
+                                    }}
+                                    aria-label="Sélection de produits"
+                                >
+                                    <div className="home-featured-products__viewport">
+                                        <div className="home-featured-products__track" style={{ transform: `translateX(-${featuredPage * 100}%)` }}>
+                                            {featuredPages.map((page, pageIndex) => (
+                                                <div className="home-featured-products__slide" key={`featured-page-${pageIndex}`} aria-hidden={pageIndex !== featuredPage} inert={pageIndex !== featuredPage}>
+                                                    {page.map((product, index) => (
+                                                        <ProductCard key={product.id} product={product} featured revealIndex={index} onAdd={() => addToCart(product)} />
+                                                    ))}
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                    {featuredPageCount > 1 && (
+                                        <div className="home-featured-products__controls" aria-label="Navigation des produits">
+                                            <button className="featured-carousel-button" type="button" onClick={() => changeFeaturedPage(-1)} aria-label="Afficher les produits précédents"><Icon name="previous" size={19} /></button>
+                                            <div className="featured-carousel-dots" role="group" aria-label="Choisir une page de produits">
+                                                {featuredPages.map((_, index) => (
+                                                    <button key={index} className={`featured-carousel-dot${featuredPage === index ? ' is-active' : ''}`} type="button" onClick={() => setFeaturedPage(index)} aria-label={`Afficher le groupe ${index + 1}`} aria-current={featuredPage === index ? 'true' : undefined} />
+                                                ))}
+                                            </div>
+                                            <button className="featured-carousel-button" type="button" onClick={() => changeFeaturedPage(1)} aria-label="Afficher les produits suivants"><Icon name="next" size={19} /></button>
+                                        </div>
+                                    )}
+                                </div>
+                                <a className="home-featured-products__link" href="/catalogue">Découvrir toute la collection <span aria-hidden="true">→</span></a>
+                            </div>
+                        </section>
+                    )}
                 </main>
             )}
 
@@ -463,11 +671,12 @@ function App() {
                             <span className="product-count">{products.length} produit{products.length > 1 ? 's' : ''}</span>
                         </div>
                     </div>
-                    {loading && <p className="store-message">Chargement du catalogue…</p>}
+                    {loading && !store.products.length && <p className="store-message store-loading"><span className="store-loading__spinner" />Chargement du catalogue…</p>}
                     {loadError && <p className="store-message store-error">Connexion au backend impossible : {loadError}</p>}
                     <div className="product-grid">
-                        {products.map((product) => (
-                            <ProductCard key={product.id} product={product} onAdd={() => addToCart(product)} />
+                        {loading && !store.products.length && <StoreSkeleton count={8} />}
+                        {products.map((product, index) => (
+                            <ProductCard key={product.id} product={product} revealIndex={index} onAdd={() => addToCart(product)} />
                         ))}
                         {!loading && !loadError && products.length === 0 && (
                             <p className="catalogue-empty">Aucun produit disponible dans cette sélection.</p>
@@ -477,40 +686,42 @@ function App() {
             )}
 
             {productSlug && (
-                <main className="main-content">
+                <main className="main-content product-page">
                     {detailError && <p className="store-message store-error">{detailError}</p>}
-                    {!detailProduct && !detailError && <p className="store-message">Chargement du produit…</p>}
+                    {!detailProduct && !detailError && <p className="store-message store-loading"><span className="store-loading__spinner" />Chargement du produit…</p>}
                     {detailProduct && (
                         <>
                             <div className="product-detail">
                                 <div className="product-detail__media">
-                                    <img src={imageSource(detailProduct.image_data)} alt={detailProduct.name} />
+                                    <div className="product-detail__image-stage"><img src={imageSource(detailProduct.image_url, 900)} alt={detailProduct.name} fetchPriority="high" decoding="async" onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = fallbackImage; }} /></div>
+                                    <span className="product-detail__media-note">Mahta Shop · Sélection beauté</span>
                                 </div>
                                 <div className="product-detail__info">
                                     <nav className="breadcrumb">
-                                        <a href="/">Ma boutique</a>
+                                        <a href="/">Boutique</a>
                                         {detailProduct.collection && <>
-                                            <span> / </span>
+                                            <span aria-hidden="true">›</span>
                                             <a href={`/catalogue?collection=${encodeURIComponent(detailProduct.collection.slug)}`}>{detailProduct.collection.name}</a>
                                         </>}
+                                        <span aria-hidden="true">›</span><span>{detailProduct.name}</span>
                                     </nav>
                                     <h1 className="product-detail__title">{detailProduct.name}</h1>
                                     <div className="product-detail__price-container">
                                         {detailProduct.original_price && <span className="price-old">{formatPrice(detailProduct.original_price)}</span>}
                                         <span className="price-new">{formatPrice(detailProduct.price)}</span>
-                                        {Number(detailProduct.original_price) > Number(detailProduct.price) && <span className="badge badge--sale">En vente</span>}
+                                        {Number(detailProduct.original_price) > Number(detailProduct.price) && <span className="badge badge--sale">-{Math.round((1 - Number(detailProduct.price) / Number(detailProduct.original_price)) * 100)}%</span>}
                                     </div>
                                     {detailProduct.description && <p className="product-detail__description">{detailProduct.description}</p>}
                                     {detailProduct.colors?.length > 0 && (
                                         <div className="product-detail__color">
-                                            <label className="color-label">Couleur : <strong>{selectedColor}</strong></label>
+                                            <label className="color-label">Couleur <strong>{selectedColor ? `— ${selectedColor}` : ''}</strong></label>
                                             <div className="color-options">
                                                 {detailProduct.colors.map((value) => {
                                                     const color = colorParts(value);
                                                     return (
                                                         <label key={value} title={color.name} className="color-choice">
                                                             <input type="radio" name="product-color" value={color.name} checked={selectedColor === color.name} onChange={() => setSelectedColor(color.name)} />
-                                                            <span className="color-swatch" style={{ backgroundColor: color.hex }} />
+                                                            <span className="color-swatch" style={{ backgroundColor: color.hex }} /><span className="color-choice__name">{color.name}</span>
                                                         </label>
                                                     );
                                                 })}
@@ -520,9 +731,9 @@ function App() {
                                     <div className="product-detail__quantity">
                                         <label htmlFor="product-quantity">Quantité</label>
                                         <div className="quantity-selector">
-                                            <button type="button" className="qty-btn" onClick={() => setProductQuantity((quantity) => Math.max(1, quantity - 1))}>−</button>
-                                            <input id="product-quantity" type="number" value={productQuantity} readOnly />
-                                            <button type="button" className="qty-btn" onClick={() => setProductQuantity((quantity) => quantity + 1)}>+</button>
+                                            <button type="button" className="qty-btn" aria-label="Retirer une unité" disabled={productQuantity <= 1} onClick={() => setProductQuantity((quantity) => Math.max(1, quantity - 1))}>−</button>
+                                            <input id="product-quantity" type="number" value={productQuantity} readOnly aria-live="polite" />
+                                            <button type="button" className="qty-btn" aria-label="Ajouter une unité" disabled={productQuantity >= 99} onClick={() => setProductQuantity((quantity) => Math.min(99, quantity + 1))}>+</button>
                                         </div>
                                     </div>
                                     <div className="product-detail__actions">
@@ -530,31 +741,35 @@ function App() {
                                             Ajouter au panier
                                         </button>
                                     </div>
-                                    <form className="product-order-form" dir="rtl" onSubmit={(event) => placeOrder(event, [{
+                                    <div className="product-detail__trust"><span>✓ Paiement à la livraison</span><span>✓ Livraison partout au Maroc</span><span>✓ Assistance WhatsApp</span></div>
+                                    <form className="product-order-form" onSubmit={(event) => placeOrder(event, [{
                                         product_id: detailProduct.id,
                                         quantity: productQuantity,
                                         color: selectedColor || null,
                                     }])}>
-                                        <h2 className="product-order-form__title">الدفع عند الاستلام</h2>
-                                        <OrderField name="name" label="الاسم الأول" placeholder="أدخل اسمك الأول" autoComplete="given-name" />
-                                        <OrderField name="phone" label="الهاتف" placeholder="أدخل رقم هاتفك" type="tel" autoComplete="tel" />
-                                        <OrderField name="city" label="المدينة" placeholder="أدخل المدينة" autoComplete="address-level2" />
-                                        <OrderField name="delivery_address" label="العنوان" placeholder="أدخل العنوان" autoComplete="street-address" />
+                                        <h2 className="product-order-form__title">Paiement à la livraison</h2>
+                                        <div className="product-order-form__fields">
+                                            <OrderField name="name" label="Nom complet" placeholder="Votre nom" autoComplete="name" />
+                                            <OrderField name="phone" label="Téléphone" placeholder="06 00 00 00 00" type="tel" autoComplete="tel" />
+                                            <OrderField name="city" label="Ville" placeholder="Votre ville" autoComplete="address-level2" />
+                                            <OrderField name="delivery_address" label="Adresse de livraison" placeholder="Rue, quartier, repère…" autoComplete="street-address" />
+                                        </div>
                                         {checkoutError && <p className="product-order-form__error">{checkoutError}</p>}
                                         <button className="product-order-form__submit" type="submit" disabled={submitting}>
-                                            {submitting ? 'جاري إرسال الطلب…' : `تأكيد الطلب — ${formatPrice(Number(detailProduct.price) * productQuantity)}`}
+                                            {submitting ? 'Envoi de la commande…' : `Confirmer la commande — ${formatPrice(Number(detailProduct.price) * productQuantity)}`}
                                         </button>
                                     </form>
                                     <div className="product-detail__share">
-                                        <button className="btn-share" onClick={() => navigator.clipboard?.writeText(window.location.href)}>Partager</button>
+                                        <button className="btn-share" type="button" onClick={shareProduct}>↗ Partager ce produit</button>
+                                        {shareFeedback && <span role="status">{shareFeedback}</span>}
                                     </div>
                                 </div>
                             </div>
                             {relatedProducts.length > 0 && (
                                 <section className="cross-sell-section">
-                                    <h2 className="cross-sell-title">You may also like</h2>
+                                        <h2 className="cross-sell-title">Vous aimerez aussi</h2>
                                     <div className="product-grid">
-                                        {relatedProducts.map((product) => <ProductCard key={product.id} product={product} onAdd={() => addToCart(product)} />)}
+                                        {relatedProducts.map((product, index) => <ProductCard key={product.id} product={product} revealIndex={index} onAdd={() => addToCart(product)} />)}
                                     </div>
                                 </section>
                             )}
@@ -588,7 +803,7 @@ function App() {
                 </main>
             )}
 
-            <Footer />
+            <Footer socialLinks={store.social_links} />
 
             <div className={`cart-overlay ${overlayOpen ? 'active' : ''}`} onClick={() => {
                 setCartOpen(false);
@@ -611,7 +826,7 @@ function App() {
                         <div className="cart-items-wrapper">
                             {cartItems.map(({ product, quantity, color }) => (
                                 <div className="cart-item" key={`${product.id}-${color || ''}`}>
-                                    <div className="cart-item__media"><img src={imageSource(product.image_data)} alt={product.name} /></div>
+                                    <div className="cart-item__media"><img src={imageSource(product.image_url, 240)} alt={product.name} onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = fallbackImage; }} /></div>
                                     <div className="cart-item__details">
                                         <h4>{product.name}</h4>
                                         {color && <p className="cart-item__color">Couleur : <strong>{color}</strong></p>}
@@ -648,9 +863,9 @@ function App() {
                 </div>
                 <nav className="mobile-nav__menu">
                     <ul>
-                        <li><a href="/">Accueil</a></li>
-                        <li><a href="/catalogue">Catalogue</a></li>
-                        <li><a href="/contact">Contact</a></li>
+                        <li><a href="/" {...navLink('home')}>Accueil</a></li>
+                        <li><a href="/catalogue" {...navLink('catalogue')}>Catalogue</a></li>
+                        <li><a href="/contact" {...navLink('contact')}>Contact</a></li>
                     </ul>
                 </nav>
             </aside>
@@ -705,7 +920,7 @@ function App() {
                                 <div className="checkout-items-preview">
                                     {cartItems.map(({ product, quantity, color }) => (
                                         <div className="preview-item-card" key={`${product.id}-${color || ''}`}>
-                                            <img src={imageSource(product.image_data)} className="preview-item-thumb" alt="" />
+                                            <img src={imageSource(product.image_url, 180)} className="preview-item-thumb" alt="" onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = fallbackImage; }} />
                                             <div className="preview-item-info">
                                                 <p className="preview-item-name">{product.name}</p>
                                                 {color && <span className="preview-item-color">Couleur : {color}</span>}
@@ -738,17 +953,74 @@ function App() {
                     </section>
                 </div>
             )}
+
+            <a
+                className="store-whatsapp-button"
+                href="https://wa.me/212639048453?text=Salam%20Mahta%20Shop%2C%20j%E2%80%99ai%20une%20question."
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Contacter Mahta Shop sur WhatsApp au 0639048453"
+                title="Contacter Mahta Shop sur WhatsApp"
+            >
+                <svg aria-hidden="true" viewBox="0 0 24 24">
+                    <path d="M20.52 3.48A11.8 11.8 0 0 0 12.12 0C5.58 0 .26 5.32.26 11.86c0 2.09.55 4.13 1.6 5.93L.16 24l6.37-1.67a11.87 11.87 0 0 0 5.59 1.42h.01c6.53 0 11.85-5.32 11.86-11.86a11.8 11.8 0 0 0-3.47-8.41ZM12.13 21.7a9.85 9.85 0 0 1-5.02-1.37l-.36-.21-3.78.99 1.01-3.69-.24-.38a9.81 9.81 0 0 1-1.51-5.18c0-5.45 4.44-9.89 9.9-9.89a9.83 9.83 0 0 1 7 2.9 9.83 9.83 0 0 1 2.89 7c0 5.46-4.44 9.9-9.89 9.9Zm5.43-7.41c-.3-.15-1.77-.87-2.04-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.4-1.47-.89-.8-1.49-1.78-1.66-2.08-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.07-.15-.67-1.62-.92-2.22-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.49s1.07 2.89 1.22 3.09c.15.2 2.1 3.2 5.08 4.49.71.31 1.26.5 1.69.64.71.23 1.36.2 1.87.12.57-.08 1.77-.72 2.02-1.42.25-.7.25-1.3.17-1.42-.07-.12-.27-.2-.57-.35Z" />
+                </svg>
+            </a>
         </>
     );
 }
 
-function ProductCard({ product, onAdd }) {
+function useScrollReveal() {
+    const elementRef = useRef(null);
+    const [visible, setVisible] = useState(false);
+
+    useEffect(() => {
+        const element = elementRef.current;
+        if (!element) return undefined;
+        if (!('IntersectionObserver' in window)) {
+            setVisible(true);
+            return undefined;
+        }
+
+        const observer = new IntersectionObserver(([entry]) => {
+            if (entry.isIntersecting) {
+                setVisible(true);
+                observer.unobserve(entry.target);
+            }
+        }, { threshold: 0.08, rootMargin: '0px 0px -35px 0px' });
+
+        observer.observe(element);
+        return () => observer.disconnect();
+    }, []);
+
+    return { elementRef, visible };
+}
+
+function CollectionCard({ item, index }) {
+    const { elementRef, visible } = useScrollReveal();
+
     return (
-        <article className="product-card">
+        <article ref={elementRef} className={`collection-card${visible ? ' is-visible' : ''}`} style={{ '--reveal-delay': `${Math.min(index, 6) * 65}ms` }}>
+            <a href={`/catalogue?collection=${encodeURIComponent(item.slug)}`} className="collection-card__link">
+                <div className="collection-card__image-wrapper">
+                    <img src={imageSource(item.image_url || '/image/lizze/lizze_hair_straightener_macro.webp', 600)} alt={item.name} loading="lazy" decoding="async" onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = fallbackImage; }} />
+                    {item.description && <span className="collection-badge">{item.description.slice(0, 20)}</span>}
+                </div>
+                <h3 className="collection-card__title">{item.name} →</h3>
+            </a>
+        </article>
+    );
+}
+
+function ProductCard({ product, onAdd, featured = false, revealIndex = 0 }) {
+    const { elementRef, visible } = useScrollReveal();
+
+    return (
+        <article ref={elementRef} className={`product-card${featured ? ' product-card--featured' : ''}${visible ? ' is-visible' : ''}`} style={{ '--reveal-delay': `${Math.min(revealIndex, 6) * 65}ms` }}>
             <a href={`/product/${encodeURIComponent(product.slug)}`} className="product-card__link">
                 <div className="product-card__image-wrapper">
                     {Number(product.original_price) > Number(product.price) && <span className="badge badge--sale">En vente</span>}
-                    <img src={imageSource(product.image_data)} alt={product.name} loading="lazy" />
+                    <img src={imageSource(product.image_url, 640)} alt={product.name} loading="lazy" decoding="async" onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = fallbackImage; }} />
                 </div>
                 <div className="product-card__info">
                     <h3 className="product-card__title">{product.name}</h3>
@@ -759,9 +1031,50 @@ function ProductCard({ product, onAdd }) {
                 </div>
             </a>
             <div className="product-card__action">
-                <button className="btn btn--outline" type="button" onClick={onAdd}>Ajouter au panier</button>
+                {featured
+                    ? <a className="btn product-card__featured-link" href={`/product/${encodeURIComponent(product.slug)}`}>Acheter maintenant</a>
+                    : <button className="btn btn--outline" type="button" onClick={onAdd}>Ajouter au panier</button>}
             </div>
         </article>
+    );
+}
+
+function StoreSkeleton({ count }) {
+    return Array.from({ length: count }, (_, index) => (
+        <div className="store-skeleton-card" key={`skeleton-${index}`} aria-hidden="true">
+            <span className="store-skeleton-card__image" />
+            <span className="store-skeleton-card__line" />
+            <span className="store-skeleton-card__line store-skeleton-card__line--short" />
+        </div>
+    ));
+}
+
+function AnnouncementTicker({ variant, text }) {
+    const defaultText = variant === 'sale'
+        ? 'BLACK FRIDAY ✦ 40% OFF ✦ SHOP NOW'
+        : 'LIVRAISON PARTOUT AU MAROC ✦ BLACK FRIDAY ✦ PRODUITS 100% ORIGINAUX';
+    const phrases = (text || defaultText).split('✦').map((phrase) => phrase.trim()).filter(Boolean);
+    const message = phrases.join(' · ');
+
+    function TickerContent() {
+        return Array.from({ length: 8 }, (_, repeat) => (
+            <span className="promo-ticker__sequence" key={repeat}>
+                {phrases.map((phrase, index) => (
+                    <span className={`promo-ticker__item${index === 1 ? ' is-accent' : ''}`} key={`${repeat}-${index}-${phrase}`}>
+                        {phrase}<span className="promo-ticker__star" aria-hidden="true">✦</span>
+                    </span>
+                ))}
+            </span>
+        ));
+    }
+
+    return (
+        <div className={`promo-ticker promo-ticker--${variant}`} role="region" aria-label={message}>
+            <div className="promo-ticker__track">
+                <div className="promo-ticker__group"><TickerContent /></div>
+                <div className="promo-ticker__group" aria-hidden="true"><TickerContent /></div>
+            </div>
+        </div>
     );
 }
 
@@ -787,18 +1100,34 @@ function CheckoutField({ name, label, placeholder, type = 'text' }) {
     );
 }
 
-function Footer() {
+function Footer({ socialLinks }) {
+    const links = socialLinks || {
+        instagram_url: 'https://www.instagram.com/nabil.mahta',
+        facebook_url: 'https://www.facebook.com/',
+        tiktok_url: 'https://www.tiktok.com/@mahta.fragrances',
+    };
+
     return (
         <footer className="footer">
             <div className="footer__logo"><a href="/"><h2>Mahta Shop</h2></a></div>
             <div className="footer__socials">
-                <a href="https://www.instagram.com/nabil.mahta" target="_blank" rel="noreferrer">Instagram</a>
-                <a href="https://www.facebook.com/" target="_blank" rel="noreferrer">Facebook</a>
-                <a href="https://www.tiktok.com/@mahta.fragrances" target="_blank" rel="noreferrer">TikTok</a>
+                {links.instagram_url && <a className="footer__social-link" href={links.instagram_url} target="_blank" rel="noopener noreferrer" aria-label="Instagram" title="Instagram"><SocialIcon network="instagram" /></a>}
+                {links.facebook_url && <a className="footer__social-link" href={links.facebook_url} target="_blank" rel="noopener noreferrer" aria-label="Facebook" title="Facebook"><SocialIcon network="facebook" /></a>}
+                {links.tiktok_url && <a className="footer__social-link" href={links.tiktok_url} target="_blank" rel="noopener noreferrer" aria-label="TikTok" title="TikTok"><SocialIcon network="tiktok" /></a>}
             </div>
             <div className="footer__bottom"><p>© 2026, Mahta Shop. Tous droits réservés.</p></div>
         </footer>
     );
+}
+
+function SocialIcon({ network }) {
+    if (network === 'instagram') {
+        return <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><circle className="social-icon__dot" cx="17.5" cy="6.8" r=".8" /></svg>;
+    }
+    if (network === 'facebook') {
+        return <svg viewBox="0 0 24 24" aria-hidden="true"><path className="social-icon__fill" d="M13.5 21v-8h2.7l.4-3.1h-3.1v-2c0-.9.3-1.5 1.6-1.5h1.7V3.6c-.3 0-1.3-.1-2.5-.1-2.5 0-4.2 1.5-4.2 4.3v2.1H7.3V13h2.8v8h3.4Z" /></svg>;
+    }
+    return <svg viewBox="0 0 24 24" aria-hidden="true"><path className="social-icon__fill" d="M19.6 7.1a5.3 5.3 0 0 1-3.3-1.2v8.2a5.6 5.6 0 1 1-4.8-5.5v3.1a2.6 2.6 0 1 0 1.7 2.4V2.8h3.1c.1 2.2 1.6 3.9 3.7 4.2v.1a4.8 4.8 0 0 0-.4 0Z" /></svg>;
 }
 
 export default App;

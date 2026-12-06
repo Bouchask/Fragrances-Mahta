@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Banner;
+use App\Services\CloudinaryUploader;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -18,7 +19,7 @@ class BannerController extends Controller
         ]);
     }
 
-    public function store(Request $request): JsonResponse
+    public function store(Request $request, CloudinaryUploader $cloudinary): JsonResponse
     {
         $validated = $request->validate([
             'title' => ['nullable', 'string', 'max:255'],
@@ -37,43 +38,49 @@ class BannerController extends Controller
             ]);
         }
 
+        $imageUrls = array_map(
+            fn (string $image): string => $cloudinary->uploadDataUri($image),
+            $validated['images'],
+        );
+        $title = $validated['title'] ?? null;
+
         if (DB::connection()->getDriverName() === 'pgsql') {
             $banners = Banner::hydrate(DB::select(<<<'SQL'
                 WITH current_order AS (
                     SELECT COALESCE(MAX(sort_order), 0) AS max_order
                     FROM banners
                 ),
-                requested_images AS (
-                    SELECT image_data, ordinal
+                requested_urls AS (
+                    SELECT image_url, ordinal
                     FROM jsonb_array_elements_text(?::jsonb)
-                        WITH ORDINALITY AS image_list(image_data, ordinal)
+                        WITH ORDINALITY AS image_list(image_url, ordinal)
                 ),
                 inserted AS (
                     INSERT INTO banners (
-                        title, image_data, sort_order, is_active, created_at, updated_at
+                        title, image_url, sort_order, is_active, created_at, updated_at
                     )
-                    SELECT ?, requested_images.image_data,
-                        current_order.max_order + requested_images.ordinal::integer,
+                    SELECT ?, requested_urls.image_url,
+                        current_order.max_order + requested_urls.ordinal::integer,
                         TRUE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
                     FROM current_order
-                    CROSS JOIN requested_images
-                    RETURNING id, title, image_data, sort_order, is_active, created_at, updated_at
+                    CROSS JOIN requested_urls
+                    RETURNING id, title, image_url, sort_order, is_active, created_at, updated_at
                 )
                 SELECT * FROM inserted ORDER BY sort_order
                 SQL, [
-                    json_encode($validated['images'], JSON_THROW_ON_ERROR),
-                    $validated['title'] ?? null,
-                ]))->all();
+                json_encode($imageUrls, JSON_THROW_ON_ERROR),
+                $title,
+            ]))->all();
         } else {
-            $banners = DB::transaction(function () use ($validated): array {
+            $banners = DB::transaction(function () use ($imageUrls, $title): array {
                 $nextOrder = (int) Banner::query()->max('sort_order');
                 $created = [];
 
-                foreach ($validated['images'] as $image) {
+                foreach ($imageUrls as $imageUrl) {
                     $nextOrder++;
                     $created[] = Banner::query()->create([
-                        'title' => $validated['title'] ?? null,
-                        'image_data' => $image,
+                        'title' => $title,
+                        'image_url' => $imageUrl,
                         'sort_order' => $nextOrder,
                         'is_active' => true,
                     ]);

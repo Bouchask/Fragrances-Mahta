@@ -26,6 +26,7 @@ class StorefrontApiTest extends TestCase
             'slug' => 'huile-mahta',
             'price' => '129.00',
             'is_active' => true,
+            'image_url' => 'https://res.cloudinary.com/test-cloud/image/upload/product.webp',
         ]);
 
         Product::query()->create([
@@ -39,6 +40,7 @@ class StorefrontApiTest extends TestCase
         $this->getJson('/api/storefront')
             ->assertOk()
             ->assertJsonPath('data.products.0.slug', 'huile-mahta')
+            ->assertJsonPath('data.products.0.image_url', 'https://res.cloudinary.com/test-cloud/image/upload/product.webp')
             ->assertJsonPath('data.collections.0.products_count', 1)
             ->assertJsonMissing(['slug' => 'produit-cache']);
     }

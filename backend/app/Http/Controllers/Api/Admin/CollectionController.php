@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Collection;
+use App\Services\CloudinaryUploader;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -34,18 +35,31 @@ class CollectionController extends Controller
         return response()->json(['data' => $collection]);
     }
 
-    public function store(Request $request): JsonResponse
+    public function store(Request $request, CloudinaryUploader $cloudinary): JsonResponse
     {
         $validated = $this->validateCollection($request);
+        $image = $validated['image'] ?? null;
+        unset($validated['image']);
+
+        if ($image !== null) {
+            $validated['image_url'] = $cloudinary->uploadDataUri($image);
+        }
+
         $validated['slug'] = $this->uniqueSlug($validated['name']);
         $collection = Collection::query()->create($validated);
 
         return response()->json(['data' => $collection], 201);
     }
 
-    public function update(Request $request, Collection $collection): JsonResponse
+    public function update(Request $request, Collection $collection, CloudinaryUploader $cloudinary): JsonResponse
     {
         $validated = $this->validateCollection($request);
+        $image = $validated['image'] ?? null;
+        unset($validated['image']);
+
+        if ($image !== null) {
+            $validated['image_url'] = $cloudinary->uploadDataUri($image);
+        }
 
         if ($collection->name !== $validated['name']) {
             $validated['slug'] = $this->uniqueSlug($validated['name']);
@@ -74,7 +88,7 @@ class CollectionController extends Controller
         return $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:10000'],
-            'image_data' => [
+            'image' => [
                 'sometimes',
                 'nullable',
                 'string',

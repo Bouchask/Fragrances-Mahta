@@ -11,6 +11,20 @@ use Illuminate\Support\Facades\Hash;
 
 class AuthController extends Controller
 {
+    public function bootstrap(Request $request, DashboardController $dashboard): JsonResponse
+    {
+        $user = $request->user();
+        $admin = $user?->isAdmin() ? $user : null;
+
+        return response()->json([
+            'data' => [
+                'csrf_token' => $request->session()->token(),
+                'user' => $admin ? $this->userPayload($admin) : null,
+                'dashboard' => $admin && $request->boolean('include_dashboard') ? $dashboard->payload() : null,
+            ],
+        ]);
+    }
+
     public function csrf(Request $request): JsonResponse
     {
         return response()->json(['data' => ['token' => $request->session()->token()]]);
@@ -23,16 +37,20 @@ class AuthController extends Controller
             'password' => ['required', 'string', 'max:255'],
         ]);
 
-        $user = User::query()->where('email', $credentials['email'])->first();
+        $email = trim($credentials['email']);
+        $user = User::query()->whereRaw('LOWER(email) = ?', [mb_strtolower($email)])->first();
 
-        if (!$user || !$user->is_admin || !Hash::check($credentials['password'], $user->password)) {
+        if (! $user || ! $user->isAdmin() || ! Hash::check($credentials['password'], $user->password)) {
             return response()->json(['message' => 'Identifiants invalides.'], 422);
         }
 
         Auth::guard('web')->login($user);
         $request->session()->regenerate();
 
-        return response()->json(['data' => $this->userPayload($user)]);
+        return response()->json(['data' => [
+            ...$this->userPayload($user),
+            'csrf_token' => $request->session()->token(),
+        ]]);
     }
 
     public function me(Request $request): JsonResponse
@@ -40,7 +58,7 @@ class AuthController extends Controller
         $user = $request->user();
 
         return response()->json([
-            'data' => $user?->is_admin ? $this->userPayload($user) : null,
+            'data' => $user?->isAdmin() ? $this->userPayload($user) : null,
         ]);
     }
 

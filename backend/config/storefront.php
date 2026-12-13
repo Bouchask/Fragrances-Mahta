@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'whatsapp_message' => 'Salam Mahta Shop 👋, j’ai une question concernant vos produits.',
     'social_links' => [
         'instagram_url' => env('STOREFRONT_INSTAGRAM_URL', 'https://www.instagram.com/nabil.mahta'),
         'facebook_url' => env('STOREFRONT_FACEBOOK_URL', 'https://www.facebook.com/'),

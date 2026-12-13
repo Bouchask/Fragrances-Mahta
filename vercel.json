@@ -1,17 +1,33 @@
 {
     "$schema": "https://openapi.vercel.sh/vercel.json",
     "services": {
-        "storefront": {
+        "web": {
             "root": ".",
-            "entrypoint": "Dockerfile.vercel",
+            "framework": "vite",
+            "rewrites": [
+                {
+                    "source": "/(.*)",
+                    "destination": "/index.html"
+                }
+            ]
+        },
+        "api": {
+            "root": "backend",
+            "entrypoint": "Dockerfile",
             "runtime": "container"
         }
     },
     "rewrites": [
         {
+            "source": "/api/(.*)",
+            "destination": {
+                "service": "api"
+            }
+        },
+        {
             "source": "/(.*)",
             "destination": {
-                "service": "storefront"
+                "service": "web"
             }
         }
     ]

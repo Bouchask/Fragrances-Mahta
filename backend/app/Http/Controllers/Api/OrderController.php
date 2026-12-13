@@ -114,12 +114,12 @@ class OrderController extends Controller
 
         $order->load('items.product');
 
-        $message = "السلام عليكم، سجلت طلبية عند Mahta Shop. رقم الطلب: #{$order->id}\n";
-        $message .= "الاسم: {$order->name}\nالهاتف: {$order->phone}\nالعنوان: {$order->city}\n";
+        $message = "السلام عليكم، سجلت طلبية عند Mahta Shop 🛍️\nرقم الطلب: #{$order->id}\n\n";
+        $message .= "👤 الاسم: {$order->name}\n📱 الهاتف: {$order->phone}\n📍 العنوان: {$order->city}\n\n";
         foreach ($order->items as $item) {
-            $message .= "{$item->product->name} × {$item->quantity}\n";
+            $message .= "🛒 {$item->product->name} × {$item->quantity}\n";
         }
-        $message .= "المجموع: {$order->total_price} درهم";
+        $message .= "\n💰 المجموع: {$order->total_price} درهم\n✅ المرجو تأكيد الطلبية.";
 
         return response()->json([
             'data' => [

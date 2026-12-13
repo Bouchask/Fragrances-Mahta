@@ -4,6 +4,7 @@ import './admin.css';
 const adminApi = '/api/admin';
 const storefrontUpdateKey = 'mahta_storefront_updated_at';
 const statuses = ['Créé', 'Validation de confirmation', 'Livré', 'Retour'];
+const defaultWhatsAppMessage = 'Salam Mahta Shop 👋, j’ai une question concernant vos produits.';
 const statusNames = {
     'Créé': 'Nouveau',
     'Validation de confirmation': 'Confirmé',
@@ -893,6 +894,7 @@ function BannersView({ data, mutate }) {
     const [banners, setBanners] = useState([]);
     const [socialLinks, setSocialLinks] = useState({ instagram_url: '', facebook_url: '', tiktok_url: '' });
     const [tickerText, setTickerText] = useState({ top_ticker_text: 'BLACK FRIDAY ✦ 40% OFF ✦ SHOP NOW', bottom_ticker_text: 'LIVRAISON PARTOUT AU MAROC ✦ BLACK FRIDAY ✦ PRODUITS 100% ORIGINAUX' });
+    const [whatsappMessage, setWhatsappMessage] = useState(defaultWhatsAppMessage);
     const [socialLoading, setSocialLoading] = useState(true);
     const [socialSaving, setSocialSaving] = useState(false);
     const [socialError, setSocialError] = useState('');
@@ -900,6 +902,9 @@ function BannersView({ data, mutate }) {
     const [tickerSaving, setTickerSaving] = useState(false);
     const [tickerError, setTickerError] = useState('');
     const [tickerSaved, setTickerSaved] = useState(false);
+    const [whatsappSaving, setWhatsappSaving] = useState(false);
+    const [whatsappError, setWhatsappError] = useState('');
+    const [whatsappSaved, setWhatsappSaved] = useState(false);
 
     useEffect(() => {
         setBanners(data || []);
@@ -915,6 +920,7 @@ function BannersView({ data, mutate }) {
                         top_ticker_text: result.data?.top_ticker_text || 'BLACK FRIDAY ✦ 40% OFF ✦ SHOP NOW',
                         bottom_ticker_text: result.data?.bottom_ticker_text || 'LIVRAISON PARTOUT AU MAROC ✦ BLACK FRIDAY ✦ PRODUITS 100% ORIGINAUX',
                     });
+                    setWhatsappMessage(result.data?.whatsapp_message ?? defaultWhatsAppMessage);
                 }
             })
             .catch((loadError) => {
@@ -959,6 +965,22 @@ function BannersView({ data, mutate }) {
             setTickerError(saveError.message);
         } finally {
             setTickerSaving(false);
+        }
+    }
+
+    async function saveWhatsAppMessage(event) {
+        event.preventDefault();
+        setWhatsappSaving(true);
+        setWhatsappError('');
+        setWhatsappSaved(false);
+        try {
+            const result = await mutate('/social-links', 'PUT', { whatsapp_message: whatsappMessage });
+            setWhatsappMessage(result.data.whatsapp_message ?? defaultWhatsAppMessage);
+            setWhatsappSaved(true);
+        } catch (saveError) {
+            setWhatsappError(saveError.message);
+        } finally {
+            setWhatsappSaving(false);
         }
     }
 
@@ -1027,6 +1049,12 @@ function BannersView({ data, mutate }) {
                     <label>Ligne sous la bannière<input maxLength="300" value={tickerText.bottom_ticker_text} placeholder="LIVRAISON PARTOUT AU MAROC ✦ PRODUITS ORIGINAUX" onChange={(event) => { setTickerText({ ...tickerText, bottom_ticker_text: event.target.value }); setTickerSaved(false); }} /></label>
                 </div>
                 <div className="adm-panel-footer"><span role="status">{tickerSaved ? 'Textes enregistrés et boutique actualisée.' : socialLoading ? 'Chargement des textes…' : 'Maximum 300 caractères par ligne.'}</span><button className="adm-button adm-button--primary" disabled={tickerSaving || socialLoading}>{tickerSaving ? 'Enregistrement…' : 'Enregistrer les bandeaux'}</button></div>
+            </form>
+            <form className="adm-panel adm-form" onSubmit={saveWhatsAppMessage}>
+                <div className="adm-panel-heading"><div><p className="adm-eyebrow">CONTACT CLIENT</p><h2>Message du bouton WhatsApp</h2><small className="adm-panel-description">Ce texte est prérempli quand un visiteur ouvre le bouton WhatsApp flottant. Le visiteur doit ensuite appuyer sur Envoyer.</small></div></div>
+                {whatsappError && <p className="adm-alert adm-alert--error" role="alert">{whatsappError}</p>}
+                <label>Message<textarea rows="4" maxLength="1000" value={whatsappMessage} onChange={(event) => { setWhatsappMessage(event.target.value); setWhatsappSaved(false); }} placeholder={defaultWhatsAppMessage} /></label>
+                <div className="adm-panel-footer"><span role="status">{whatsappSaved ? 'Message WhatsApp enregistré et boutique actualisée.' : socialLoading ? 'Chargement du message…' : `${whatsappMessage.length}/1000 caractères. Les emojis sont acceptés.`}</span><button className="adm-button adm-button--primary" disabled={whatsappSaving || socialLoading}>{whatsappSaving ? 'Enregistrement…' : 'Enregistrer le message'}</button></div>
             </form>
             <form className="adm-panel adm-form" onSubmit={addBanners}>
                 <div className="adm-panel-heading"><div><p className="adm-eyebrow">VISUELS DE LA PAGE D’ACCUEIL</p><h2>Ajouter au carrousel</h2></div></div>

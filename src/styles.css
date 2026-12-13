@@ -858,13 +858,13 @@
 @view-transition { navigation: auto; }
 
 .collections-section {
-    width: min(1320px, 100%);
-    margin: 0 auto 72px;
-    padding: 56px 24px 0;
+    width: min(1180px, 100%);
+    margin: 0 auto 64px;
+    padding: 40px 24px 0;
 }
 
 .section-heading {
-    margin-bottom: 36px;
+    margin-bottom: 24px;
     color: #11182b;
     font-family: Georgia, 'Times New Roman', serif;
     font-size: clamp(34px, 5vw, 54px);
@@ -882,15 +882,19 @@
 }
 
 .collections-section .product-grid {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr));
-    gap: clamp(16px, 2.4vw, 30px);
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+    justify-items: center;
+    gap: clamp(18px, 2.4vw, 30px);
+    max-width: 1120px;
+    margin-inline: auto;
 }
 
 .collection-card {
-    padding: 15px 15px 21px;
+    width: min(100%, 560px);
+    padding: 10px 10px 16px;
     overflow: hidden;
     border: 1px solid #d9c69f;
-    border-radius: 23px;
+    border-radius: 20px;
     background: #fff;
     box-shadow: 0 8px 24px rgba(27, 24, 20, .035);
     opacity: 0;
@@ -903,8 +907,8 @@
 
 .collection-card__link { align-items: stretch; }
 .collection-card__image-wrapper {
-    aspect-ratio: 1 / 1;
-    margin-bottom: 16px;
+    aspect-ratio: 2.1 / 1;
+    margin-bottom: 12px;
     overflow: hidden;
     border-radius: 13px;
     background: #f7f5f1;
@@ -1045,13 +1049,9 @@
 }
 
 @media (max-width: 760px) {
-    .collections-section { padding: 38px 16px 0; }
-    .collections-section .product-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .collections-section { padding: 30px 16px 0; }
     .collection-card { padding: 10px 10px 16px; border-radius: 17px; }
-}
-
-@media (max-width: 350px) {
-    .collections-section .product-grid { grid-template-columns: minmax(0, 1fr); }
+    .collection-card__image-wrapper { aspect-ratio: 16 / 10; }
 }
 
 @media (max-width: 480px) {

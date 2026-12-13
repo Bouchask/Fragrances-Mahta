@@ -66,8 +66,9 @@ class StorefrontController extends Controller
                     'top' => $settings?->top_ticker_text ?? $defaultAnnouncementLines['top'] ?? '',
                     'bottom' => $settings?->bottom_ticker_text ?? $defaultAnnouncementLines['bottom'] ?? '',
                 ],
+                'whatsapp_message' => $settings?->whatsapp_message ?? config('storefront.whatsapp_message'),
             ],
-        ]);
+        ])->header('Cache-Control', 'public, max-age=60, s-maxage=60, stale-while-revalidate=300');
     }
 
     public function show(string $slug): JsonResponse
@@ -78,6 +79,7 @@ class StorefrontController extends Controller
             ->with('collection:id,name,slug')
             ->firstOrFail();
 
-        return response()->json(['data' => $product]);
+        return response()->json(['data' => $product])
+            ->header('Cache-Control', 'public, max-age=60, s-maxage=60, stale-while-revalidate=300');
     }
 }

@@ -1,0 +1,15 @@
+:{$PORT:80} {
+    encode zstd gzip
+
+    @laravel path /api /api/* /up
+    handle @laravel {
+        root * /app/public
+        php_server {
+            try_files {path} index.php
+        }
+    }
+
+    handle {
+        respond 404
+    }
+}

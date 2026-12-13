@@ -62,12 +62,12 @@ The backend tests use in-memory SQLite and do not write to Neon.
 
 ## Deployment
 
-The React storefront and the Laravel API in `backend/` deploy together as one Vercel Container service. The root `Dockerfile.vercel` builds the React app into `dist/` and packages the Laravel API with FrankenPHP. `Caddyfile` serves the React app for browser routes and sends `/api/*` to Laravel.
+The React storefront and Laravel API in `backend/` deploy as separate Vercel services. Vercel serves the Vite build as static assets; only `/api/*` is routed to the Laravel FrankenPHP container. This keeps page, JavaScript, CSS, and image requests off the API container.
 
-From the repository root, run `vercel link` and choose the new-project option when prompted. The project must use the **Container** framework preset; set it with:
+From the repository root, run `vercel link` and choose the new-project option when prompted. The project must use the **Services** framework preset; set it with:
 
 ```bash
-vercel project update --framework container --yes
+vercel project update --framework services --yes
 ```
 
 Set these Production environment variables in the Vercel project settings:
@@ -89,4 +89,4 @@ php artisan migrate --force
 php artisan db:seed --class=AdminUserSeeder --force
 ```
 
-Do not run database migrations at container startup; the Neon schema is managed separately. Then deploy from the repository root with `vercel deploy --prod`. The container filesystem is ephemeral, so persistent uploads must use external object storage.
+Do not run database migrations at container startup; the Neon schema is managed separately. Then deploy from the repository root with `vercel deploy --prod`. The API container filesystem is ephemeral, so persistent uploads must use external object storage.

@@ -11,6 +11,7 @@ const isCatalogue = pathname === '/catalogue';
 const isContact = pathname === '/contact';
 const storefrontCacheKey = 'mahta_storefront_cache_v1';
 const storefrontUpdateKey = 'mahta_storefront_updated_at';
+const storefrontCacheTtl = 60 * 1000;
 
 function persistStorefront(data) {
     try {
@@ -38,6 +39,15 @@ function readStorefrontCache() {
     }
 
     return null;
+}
+
+function hasFreshStorefrontCache() {
+    try {
+        const cached = JSON.parse(sessionStorage.getItem(storefrontCacheKey) || 'null');
+        return Number.isFinite(cached?.savedAt) && Date.now() - cached.savedAt < storefrontCacheTtl;
+    } catch {
+        return false;
+    }
 }
 
 async function request(path, options = {}) {
@@ -175,15 +185,18 @@ function App() {
         let active = true;
         let inFlight = null;
         let refreshQueued = false;
+        let lastRefreshAt = hasFreshStorefrontCache() ? Date.now() : 0;
 
         function refreshStorefront(force = false) {
             if (!active || document.visibilityState === 'hidden') return inFlight;
+            if (!force && Date.now() - lastRefreshAt < storefrontCacheTtl) return inFlight;
             if (inFlight) {
                 if (force) refreshQueued = true;
                 return inFlight;
             }
 
-            inFlight = request('/storefront', { cache: 'no-store' })
+            lastRefreshAt = Date.now();
+            inFlight = request('/storefront')
                 .then(({ data }) => {
                     if (active) {
                         setStore(data);
@@ -214,12 +227,7 @@ function App() {
             if (event.key === storefrontUpdateKey) refreshStorefront(true);
         }
 
-        // Product pages can render from the storefront cache immediately. Let the
-        // focused product request finish first, then refresh secondary store data.
-        const storefrontRefreshTimer = productSlug
-            ? window.setTimeout(() => refreshStorefront(), 1200)
-            : null;
-        if (!productSlug) refreshStorefront();
+        if (!hasFreshStorefrontCache()) refreshStorefront();
         window.addEventListener('focus', refreshStorefront);
         window.addEventListener('pageshow', refreshStorefront);
         window.addEventListener('storage', onStorage);
@@ -227,7 +235,6 @@ function App() {
 
         return () => {
             active = false;
-            if (storefrontRefreshTimer) window.clearTimeout(storefrontRefreshTimer);
             window.removeEventListener('focus', refreshStorefront);
             window.removeEventListener('pageshow', refreshStorefront);
             window.removeEventListener('storage', onStorage);
@@ -236,38 +243,17 @@ function App() {
     }, []);
 
     useEffect(() => {
-        if (!productSlug) return undefined;
-        let active = true;
-
-        function loadProduct() {
-            return request(`/products/${encodeURIComponent(productSlug)}`, { cache: 'no-store' })
-            .then(({ data }) => {
-                if (active) {
-                    setDetailProduct(data);
-                    setSelectedColor(data.colors?.length ? colorParts(data.colors[0]).name : '');
-                }
-            })
-            .catch((error) => {
-                if (active) setDetailError(error.message);
-            });
+        if (!productSlug) return;
+        const product = store.products.find((item) => item.slug === productSlug);
+        if (product) {
+            setDetailProduct(product);
+            setSelectedColor(product.colors?.length ? colorParts(product.colors[0]).name : '');
+            setDetailError('');
+        } else if (!loading && store.products.length) {
+            setDetailProduct(null);
+            setDetailError('Ce produit n’est plus disponible.');
         }
-
-        function refreshProduct() {
-            if (document.visibilityState === 'visible') loadProduct();
-        }
-
-        loadProduct();
-        window.addEventListener('focus', refreshProduct);
-        window.addEventListener('storage', refreshProduct);
-        document.addEventListener('visibilitychange', refreshProduct);
-
-        return () => {
-            active = false;
-            window.removeEventListener('focus', refreshProduct);
-            window.removeEventListener('storage', refreshProduct);
-            document.removeEventListener('visibilitychange', refreshProduct);
-        };
-    }, []);
+    }, [store.products, loading]);
 
     useEffect(() => {
         try {
@@ -557,7 +543,7 @@ function App() {
                         {loadError && <p className="store-message store-error">Connexion au backend impossible : {loadError}</p>}
                         <div className="product-grid">
                             {loading && !store.collections.length && <StoreSkeleton count={4} />}
-                            {store.collections.map((item, index) => <CollectionCard key={item.id} item={item} index={index} />)}
+                            {store.collections.slice(0, 1).map((item, index) => <CollectionCard key={item.id} item={item} index={index} />)}
                         </div>
                         {!loading && !loadError && store.collections.length === 0 && (
                             <p className="store-message">Aucune collection disponible pour le moment.</p>
@@ -956,7 +942,7 @@ function App() {
 
             <a
                 className="store-whatsapp-button"
-                href="https://wa.me/212639048453?text=Salam%20Mahta%20Shop%2C%20j%E2%80%99ai%20une%20question."
+                href={`https://api.whatsapp.com/send?phone=212639048453&text=${encodeURIComponent(store.whatsapp_message || 'Salam Mahta Shop 👋, j’ai une question concernant vos produits.')}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Contacter Mahta Shop sur WhatsApp au 0639048453"
